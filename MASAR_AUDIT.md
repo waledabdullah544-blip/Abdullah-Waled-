@@ -702,3 +702,8 @@ Batch B2 (build 237-238): **Artboard tool control bar** was effectively invisibl
 ## build 289 — Perspective Grid could not be hidden
 - The grid's "on" state was saved in the browser, so it came back every time Masar opened and on every new document; it could only be hidden with Ctrl+Shift+I or View. Now it starts hidden (its geometry is still remembered), a new document hides it, and the plane widget (top-left of the canvas, shown while the grid is on) has a × that hides it.
 - Test: tests/pgridhide.js.
+
+## build 290 — natural tool cards, Lasso to Blend
+- A small animation engine for the hover cards: the pointer moves on a minimum-jerk speed profile (slow start, fast middle, slow stop, like a reaching hand), presses with a ripple, and the artwork changes exactly under its tip while it moves. Each scene loops every 4.8 s and fades in / out. It only runs while the card is open.
+- New scenes for 43 tools in toolbar order from Lasso to Blend: Lasso, Pen, Add / Delete / Anchor Point, Curvature, Line, Arc, Spiral, Rectangular / Polar Grid, Rectangle, Rounded Rectangle, Ellipse, Polygon, Star, Flare, Paintbrush, Blob Brush, Shaper, Pencil, Smooth, Path Eraser, Join, the 7 type tools, Eraser, Scissors, Knife, Rotate, Reflect, Scale, Shear, Free Transform, Shape Builder, Symbol Sprayer, Slice, Blend. Each has its own pointer (pen nib, brush, pencil, eraser ring, scissors, knife, I-beam, rotate, scale, crosshair). The other tools keep their old cards for now.
+- Test: tests/natcards.js.
