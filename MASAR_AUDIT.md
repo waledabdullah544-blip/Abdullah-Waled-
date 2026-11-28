@@ -707,3 +707,16 @@ Batch B2 (build 237-238): **Artboard tool control bar** was effectively invisibl
 - A small animation engine for the hover cards: the pointer moves on a minimum-jerk speed profile (slow start, fast middle, slow stop, like a reaching hand), presses with a ripple, and the artwork changes exactly under its tip while it moves. Each scene loops every 4.8 s and fades in / out. It only runs while the card is open.
 - New scenes for 43 tools in toolbar order from Lasso to Blend: Lasso, Pen, Add / Delete / Anchor Point, Curvature, Line, Arc, Spiral, Rectangular / Polar Grid, Rectangle, Rounded Rectangle, Ellipse, Polygon, Star, Flare, Paintbrush, Blob Brush, Shaper, Pencil, Smooth, Path Eraser, Join, the 7 type tools, Eraser, Scissors, Knife, Rotate, Reflect, Scale, Shear, Free Transform, Shape Builder, Symbol Sprayer, Slice, Blend. Each has its own pointer (pen nib, brush, pencil, eraser ring, scissors, knife, I-beam, rotate, scale, crosshair). The other tools keep their old cards for now.
 - Test: tests/natcards.js.
+
+## build 292: text tools reviewed one by one (paste ghost, area type in pen shapes, Pen/Curvature flicker)
+- **Paste made two texts on top of each other (the owner's photo).** Paste from the right-click menu or the Edit menu while typing didn't paste into the text. It ended the typing, so the new box filled with its placeholder text, and then dropped the last copied object in the middle of the view.
+  - Now, while typing, right-click opens the type menu (Undo, Redo, Cut, Copy, Paste, Delete, Select All), like Illustrator. Edit > Cut / Copy / Paste and Select > All act on the text being typed and the typing session stays open.
+  - A right-button press on the canvas no longer ends the text. A menu closed while typing gives the text its caret back.
+  - Paste uses the system clipboard text. Copied Masar artwork gives only its words.
+- **Area type ran past the edge of the shape on Windows.** Text widths were measured at the real size (e.g. 12 px), where Windows hints the letters to whole pixels, while the zoomed artwork was drawn at another size.
+  - Widths are now measured at 100 px and scaled, which is linear in the size. The artwork text uses geometric precision (no hinting), so the measured line equals the drawn line at any zoom.
+- **A long word that doesn't fit** now goes on in the next line. Before, it left an empty gap inside the shape.
+- **The Pen and Curvature cursor flickered while hovering.** The cursor class was removed and added back several times on every pointer move. It's now only changed when the cursor really changes.
+- Checked each type tool: Type, Area Type, Type on a Path, Vertical Type, Vertical Area Type, Vertical Type on a Path. For each one: create, type, right-click Paste, Escape. Exactly one text object with the right words each time.
+- tests/expand.js "live shape" fails the same way before and after: a new rectangle is a plain `rect` until edited. Stale test, not a regression.
+- Test: tests/txpaste3.js.

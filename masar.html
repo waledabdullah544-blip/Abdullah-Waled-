@@ -227,6 +227,7 @@ nav button:focus-visible{outline:1px solid var(--brand)}
 #tabs{height:28px;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:flex-end;padding:0 6px;flex:none}
 .tab{padding:5px 14px;background:var(--canvas);color:var(--ink);border-radius:4px 4px 0 0;white-space:nowrap}
 #wrap{flex:1;min-height:0;background:var(--cnv);position:relative}
+#layer text{text-rendering:geometricPrecision}
 #ted{position:absolute;display:none;margin:0;padding:0;border:0;background:transparent;resize:none;overflow:hidden;white-space:pre;outline:none;z-index:3;opacity:0;pointer-events:none;color:transparent;caret-color:transparent}
 #tcar .car{animation:tblink 1.06s steps(1) infinite}@keyframes tblink{50%{opacity:0}}
 #cv.t{cursor:text}
@@ -503,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 291</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 292</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -652,8 +653,9 @@ const r3=v=>Math.round(v*1000)/1000;
 function penCons(p,last,shift){if(!shift||!last)return p;const dx=p.x-last[0],dy=p.y-last[1],a=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*(Math.PI/4),l=dx*Math.cos(a)+dy*Math.sin(a);return{x:last[0]+Math.cos(a)*l,y:last[1]+Math.sin(a)*l}}
 function seg(a,b){return(a.o||b.i)?'C'+(a.o?a.o[0]+' '+a.o[1]:a.x+' '+a.y)+' '+(b.i?b.i[0]+' '+b.i[1]:b.x+' '+b.y)+' '+b.x+' '+b.y:'L'+b.x+' '+b.y}
 function penD(P,close){let d='M'+P[0].x+' '+P[0].y;for(let k=1;k<P.length;k++)d+=seg(P[k-1],P[k]);if(close&&P.length>1){const c=seg(P[P.length-1],P[0]);if(c[0]==='C')d+=c;d+='Z'}return d}
-function penCursor(){['p','p2','p3','pa','pd','pcn','pv','pj','pcv'].forEach(c=>cv.classList.remove(c));if(tool!=='p')return;
-  cv.classList.add(pen&&pen.pts.length?(pen.near0?'p3':pen.hov||'p2'):(PHOV||'p'))}
+/* build 292: the cursor class is only touched when it changes - removing and re-adding it on every move made the cursor flicker (Windows) */
+function curSet(L,want){L.forEach(c=>{if(c!==want&&cv.classList.contains(c))cv.classList.remove(c)});if(want&&!cv.classList.contains(want))cv.classList.add(want)}
+function penCursor(){curSet(['p','p2','p3','pa','pd','pcn','pv','pj','pcv'],tool!=='p'?null:pen&&pen.pts.length?(pen.near0?'p3':pen.hov||'p2'):(PHOV||'p'))}
 let PHOV=null;
 /* open-path endpoint under p (any object), returns {ob,pe,sp,first} */
 function penEndAt(p,skip){const tol=7/z;for(let i=objs.length-1;i>=0;i--){const ob=objs[i];if(ob===skip||!pick(ob)||isText(ob))continue;const E=eps(ob);if(E.length!==1)continue;const S=getSP(E[0]);if(!S||S.length!==1||S[0].closed||S[0].pts.length<1)continue;
@@ -1120,12 +1122,13 @@ ted.addEventListener('keydown',e=>{const E=ted_s;if(!E||E.kind==='path'||e.ctrlK
       if(T){const gy=E.gx!=null&&E.gxAt===foc?E.gx:tedPosIn(Ln,Math.min(foc,Ln.r+Ln.n))[1];f=tedNear(T,gy,1);E.gx=gy;E.gxAt=f}}}
   if(e.shiftKey)ted.setSelectionRange(Math.min(anc,f),Math.max(anc,f),f<anc?'backward':'forward');else ted.setSelectionRange(f,f);tedCaret()});
 /* The edit session survives the control bar, the panels, the colour boxes and the window losing focus (Alt-Tab, devtools, a file dialog); it ends with Esc, a click on the canvas or another tool */
-const TYUI='header,nav,#fsbar,#fontbar,#swp,#chp,#pap,#tbpanel,#dlg,.dkg,.dkd,.fxm';
+const TYUI='header,nav,#mbar,#fsbar,#fontbar,#swp,#chp,#pap,#tbpanel,#dlg,.dkg,.dkd,.fxm';
 ted.addEventListener('blur',e=>{const E=ted_s;if(!E)return;E.selSv=[ted.selectionStart,ted.selectionEnd,ted.selectionDirection];const rt=e.relatedTarget;
   if(rt&&rt.closest&&rt.closest('#chp,#pap,#tbpanel,.dkg,#frp'))return;/* the Find and Replace panel keeps the text session (and its selection) */
   /* a window blur leaves document.activeElement on the text (and hasFocus() false); a click elsewhere in the page moves it first */
   if(document.activeElement===ted||(!document.hasFocus()&&!rt)){E.winBlur=1;return}
   if(rt&&rt.closest&&rt.closest(TYUI))return;
+  if(rt&&rt.closest&&rt.closest('.mdd button.tx,.cxm button.tx,.cxm .cxt'))return;/* Cut / Copy / Paste / Select All / Undo from a menu while typing act on the text (Illustrator) */
   if((EYT&&tool==='ey'&&EYT.E===E)||EYKEEP===E)return;/* the Eyedropper waits for its click with the text session (and the selected range) kept; the click's own mousedown still moves the focus once */
   finishText()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&EYT&&tool==='ey'){e.preventDefault();e.stopImmediatePropagation();setTool(EYT.tool)}},true);
@@ -1416,7 +1419,7 @@ function cuSegAt(p){const h=segHitAll(p,6/z);if(!h||!sel.has(h.ob))return null;c
 function cuSelDraw(L){const s=1/z,B='#8C8C8C';
   L.forEach(ob=>{const D=cuData(ob);eps(ob).forEach(pe=>{const S=getSP(pe);if(!S)return;const d=S.map(sp=>{const P=sp.pts.map(q=>{const w=W(ob,q.x,q.y),f=h=>h&&W(ob,h[0],h[1]);return{x:w[0],y:w[1],i:f(q.i),o:f(q.o)}});return P.length?penD(P,sp.closed):''}).join('');selg.append(el('path',{d,fill:'none',stroke:B,'stroke-width':s}))});
     if(D)D.pts.forEach((q,k)=>{const[x,y]=W(ob,q.x,q.y),on=CUSEL&&CUSEL.ob===ob&&CUSEL.k===k;selg.append(q.c?el('rect',{x:x-3*s,y:y-3*s,width:6*s,height:6*s,fill:on?PTF:'#fff',stroke:on?PTE:PTF,'stroke-width':1.5*s}):el('circle',{cx:x,cy:y,r:3.4*s,fill:on?PTF:'#fff',stroke:on?PTE:PTF,'stroke-width':1.5*s}))})})}
-function cuCursor(){['cuc','cuo','cum'].forEach(c=>cv.classList.remove(c));if(tool!=='cu')return;cv.classList.add(curv&&curv.near0?'cuo':curv&&curv.hov!=null?'cum':!curv&&CUHOV?'cum':'cuc')}
+function cuCursor(){curSet(['cuc','cuo','cum'],tool!=='cu'?null:curv&&curv.near0?'cuo':curv&&curv.hov!=null?'cum':!curv&&CUHOV?'cum':'cuc')}
 let CUHOV=false;
 function cuDraw(){
   cuCursor();if(tool!=='cu'&&!curv)return;
@@ -3357,6 +3360,9 @@ const TI=c=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke=
 const TICON={t:TI('<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'),at:TI('<path d="M4 4h16v16H4z" stroke-dasharray="2.4 2"/><path d="M8.5 9V8h7v1M12 8v8"/>'),tp:TI('<path d="M3 19c4-9 8 5 12-4s4-5 6-7"/><path d="M8 5h6M11 5v6"/>'),
  vt:TI('<path d="M6 4h8M10 4v12"/><path d="M18 8v11m-2-2l2 2 2-2"/>'),vat:TI('<path d="M4 4h16v16H4z" stroke-dasharray="2.4 2"/><path d="M8 8h6M11 8v8"/>'),vtp:TI('<path d="M3 19c4-9 8 5 12-4s4-5 6-7"/><path d="M7 4h5M9.5 4v7"/><path d="M15 5v5m-1.5-1.5L15 10l1.5-1.5"/>'),tt:TI('<path d="M4 6h10M9 6v12"/><rect x="14" y="10" width="6" height="8" stroke-dasharray="2 1.5"/><path d="M15.5 16l3-4"/>')};
 const mctx=document.createElement('canvas').getContext('2d');
+/* build 292: text is measured at 100px and scaled, so widths are linear in the size - Windows hints small sizes (whole-pixel advances), so a 12px measure differed from the
+   zoomed artwork and area type ran past the edge of its shape; the artwork text uses geometric precision (no hinting) to match */
+let MK=1;{const _mt=mctx.measureText.bind(mctx);mctx.measureText=t=>{const m=_mt(t);if(MK===1)return m;const r={};for(const k in m){const v=m[k];if(typeof v==='number')r[k]=v*MK}return r}}
 /* ---- Character panel model: font style, leading, tracking, kerning, scales, baseline shift, rotation, caps, super/subscript, underline, strike ---- */
 const SUPK=.583,SUPS=.333;
 const YD0={b:false,i:false,lead:0,trk:0,kern:'auto',hs:1,vs:1,bs:0,cr:0,caps:false,scaps:false,sup:false,sub:false,ul:false,st:false,lg:''};
@@ -3456,7 +3462,7 @@ function wrapPV(raw,size,fam,Wb,Y,PA,tt){const mw=mkMW(size,fam,Y,true,tt),out=[
     const emit=()=>{ls.push({t:par.slice(s0,e0).replace(/\s+$/,''),r:r+s0,pi,f:first,l:0});first=0};
     while((m=re.exec(par))){const te=m.index+m[0].length;if(e0>s0&&mw(par.slice(s0,te).replace(/\s+$/,''),r+s0)>Wf()){emit();s0=m.index}e0=te}
     if(e0>s0||!ls.length)emit();ls[ls.length-1].l=1;ls.forEach(l=>out.push(l));r+=par.length+1});return out}
-function mset(size,fam,Y){mctx.font=(Y.i?'italic ':'')+(Y.b?'bold ':'')+size+'px '+fam;try{mctx.fontKerning=Y.kern==='0'||Y.kern==='optical'?'none':'normal';mctx.fontVariantCaps=Y.scaps?'small-caps':'normal';mctx.letterSpacing='0px'}catch(_){}}
+function mset(size,fam,Y){MK=size>0?size/100:1;mctx.font=(Y.i?'italic ':'')+(Y.b?'bold ':'')+'100px '+fam;try{mctx.fontKerning=Y.kern==='0'||Y.kern==='optical'?'none':'normal';mctx.fontVariantCaps=Y.scaps?'small-caps':'normal';mctx.letterSpacing='0px'}catch(_){}}
 /* ---- Optical kerning (Illustrator: the spacing of every pair is computed from the shapes of the two glyphs, not from the font's kerning table).
    Every glyph is drawn once to an off-screen canvas and its ink profile (leftmost / rightmost ink of every row) is cached per font style. The visual gap of a pair is the mean horizontal
    distance between the two shapes over the rows where either has ink (a row where only one has ink counts at the distance to the other glyph's nearest ink, capped at .34 em).
@@ -3507,7 +3513,7 @@ function aoGrid(ao,W,H){let nr=Math.max(1,Math.round(ao.rows||1)),nc=Math.max(1,
   if(ao.cf&&sc>0){nc=Math.max(1,Math.floor((W+ao.cg)/(sc+ao.cg)+1e-9));cw=Math.min(sc,W)}else cw=(W-(nc-1)*ao.cg)/nc;
   if(ao.rf&&sr>0){nr=Math.max(1,Math.floor((H+ao.rg)/(sr+ao.rg)+1e-9));ch=Math.min(sr,H)}else ch=(H-(nr-1)*ao.rg)/nr;
   return{nr,nc,cw,ch}}
-function fontMetrics(size,fam){mctx.font=size+'px '+fam;const m=mctx.measureText('Hgجـ'),a=m.fontBoundingBoxAscent,d=m.fontBoundingBoxDescent;return{asc:a>0?a:size*.9,dsc:d>0?d:size*.25}}
+function fontMetrics(size,fam){MK=size>0?size/100:1;mctx.font='100px '+fam;const m=mctx.measureText('Hgجـ'),a=m.fontBoundingBoxAscent,d=m.fontBoundingBoxDescent;return{asc:a>0?a:size*.9,dsc:d>0?d:size*.25}}
 function areaRings(fd){const SP=parseD(fd)||[],R=[];SP.forEach(sp=>{if(sp.pts.length<2)return;const P=[];spSegs(ID0,{pts:sp.pts,closed:true}).forEach(g=>{const m=g.cv?16:1;for(let j=0;j<m;j++)P.push(bzP(g.c,j/m))});if(P.length>=3)R.push(P)});return R}
 function scanX(R,y){const xs=[];R.forEach(P=>{const n=P.length;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];if((a[1]>y)!==(b[1]>y))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]))}});xs.sort((p,q)=>p-q);const I=[];for(let i=0;i+1<xs.length;i+=2)I.push([xs[i],xs[i+1]]);return I}
 const ivX=(A,B)=>{const o=[];A.forEach(a=>B.forEach(b=>{const l=Math.max(a[0],b[0]),r=Math.min(a[1],b[1]);if(r>l)o.push([l,r])}));return o};
@@ -3551,7 +3557,7 @@ function areaLayout(raw,size,fam,fd,ao,rtl,ri0,Y,PA,cont,tt,vt){
       const tryHy=base=>{const mm=/^[A-Za-z]+/.exec(text.slice(base));if(!mm||mm[0].length<6)return 0;const wd=mm[0];for(let k=wd.length-3;k>=2;k--)if(mw(text.slice(0,base)+wd.slice(0,k)+'-')<=w)return base+k;return 0};
       while((m=re.exec(text))){const end=m.index+m[0].length;if(e===0||mw(text.slice(0,end).replace(/\s+$/,''))<=w)e=end;else break;if(e===end&&e>0&&mw(text.slice(0,e).replace(/\s+$/,''))>w)break}
       if(mw(text.slice(0,e).replace(/\s+$/,''))>w){/* the first word does not fit: leave this narrow line empty when a wider line can follow, otherwise break the word */
-        if(!ovz){const need=mw(text.slice(0,e).replace(/\s+$/,''));let fits=false;for(let yy=y+lead;yy+dsc<=cyL-ins+1e-6&&!fits;yy+=lead){let J=[yy-asc*.85,yy-asc*.5,yy-asc*.15,yy+dsc*.85].map(v=>scanX(C.R,v)).reduce(ivX);fits=J.some(v=>v[1]-v[0]-2*ins-P.li-P.ri>=need)}if(fits){y+=lead;continue}}let k=1;while(k<text.length&&mw(text.slice(0,k+1))<=w)k++;e=k;if(P.hy){const h=tryHy(0);if(h)e=h,hy=1}}
+        if(!ovz&&!(ri>0&&raw[ri-1]&&!/\s/.test(raw[ri-1]))){/* a word already broken on the line above goes on in the next line - no empty gap inside the shape (Illustrator) */const need=mw(text.slice(0,e).replace(/\s+$/,''));let fits=false;for(let yy=y+lead;yy+dsc<=cyL-ins+1e-6&&!fits;yy+=lead){let J=[yy-asc*.85,yy-asc*.5,yy-asc*.15,yy+dsc*.85].map(v=>scanX(C.R,v)).reduce(ivX);fits=J.some(v=>v[1]-v[0]-2*ins-P.li-P.ri>=need)}if(fits){y+=lead;continue}}let k=1;while(k<text.length&&mw(text.slice(0,k+1))<=w)k++;e=k;if(P.hy){const h=tryHy(0);if(h)e=h,hy=1}}
       else if(P.hy&&e<text.length){const h=tryHy(e);if(h)e=h,hy=1}
       if(cont&&pe>=raw.length&&ri+e>=raw.length&&cont.h)hy=1;/* Remove Threading: this frame's text was cut mid-paragraph (and at a hyphen) */
       const lt=text.slice(0,e).replace(/\s+$/,''),fin=!hy&&ri+e>=pe&&!(cont&&pe>=raw.length),nsp=(lt.match(/ /g)||[]).length,lw=mw(lt+(hy?'-':'')),tj=lt.indexOf('\t')>=0?tabJus(mw0,lt+(hy?'-':''),ri,w):null,can=tj?!tj.no:nsp>0&&w>lw+1e-6,[A,jus]=paAlign(al0,fin,can,auto),[px0,an]=place(A);
@@ -8494,7 +8500,7 @@ if(!DK.restore())wsApply('Essentials');
     {t:'Close',k:'Ctrl+W',f:()=>docClose()},{t:()=>MAC?'Quit Masar':'Exit',k:'Ctrl+Q',f:()=>appQuit()}]],
    ['Edit',()=>[
     {t:'Undo',k:'Ctrl+Z',f:K('z',{c:1,code:'KeyZ'}),en:()=>hi>0||!!pen||!!curv},{t:'Redo',k:'Ctrl+Shift+Z',f:K('z',{c:1,s:1,code:'KeyZ'}),en:()=>hi<hist.length-1||!!(pen&&pen.redo&&pen.redo.length)},sep,
-    {t:'Cut',k:'Ctrl+X',f:()=>{if(copySel()){delSel();commit();draw()}},en:S},{t:'Copy',k:'Ctrl+C',f:copySel,en:S},{t:'Paste',k:'Ctrl+V',f:()=>pasteClip('center'),en:()=>!!CLIP},
+    {t:'Cut',k:'Ctrl+X',tx:1,f:()=>{if(ted_s){tedTextOp('cut');return}if(copySel()){delSel();commit();draw()}},en:()=>!!ted_s||S()},{t:'Copy',k:'Ctrl+C',tx:1,f:()=>{if(ted_s){tedTextOp('copy');return}copySel()},en:()=>!!ted_s||S()},{t:'Paste',k:'Ctrl+V',tx:1,f:()=>{if(ted_s){tedTextOp('paste');return}pasteClip('center')},en:()=>!!ted_s||!!CLIP},
     {t:'Paste in Front',k:'Ctrl+F',f:()=>pasteClip('front'),en:()=>!!CLIP},{t:'Paste in Back',k:'Ctrl+B',f:()=>pasteClip('back'),en:()=>!!CLIP},{t:'Paste in Place',k:'Ctrl+Shift+V',f:()=>pasteClip('inplace'),en:()=>!!CLIP},sep,
     {t:'Clear',k:'Delete',f:K('Delete',{code:'Delete'}),en:S},sep,{t:'Find and Replace…',f:()=>window.findOpen()},{t:'Find Next',f:()=>window.findNext()},sep,
     {t:'Keyboard Shortcuts…',k:'Ctrl+Alt+Shift+K',f:()=>window.openKeyboardShortcuts()},sep,
@@ -8523,7 +8529,7 @@ if(!DK.restore())wsApply('Essentials');
     {t:'Fill With Placeholder Text',f:placeholder,en:()=>txObjs().length>0},sep,
     {t:'Upload Font…',f:()=>$('#fup').click()},...($('#fsys')&&$('#fsys').style.display!=='none'?[{t:'Installed Fonts…',f:()=>$('#fsys').click()}]:[])]],
    ['Select',()=>[
-    {t:'All',k:'Ctrl+A',f:()=>{sel=new Set(objs.filter(pick));draw()}},{t:'All on Active Artboard',k:'Ctrl+Alt+A',f:()=>window.abSelectAllActive()},{t:'Deselect',k:'Ctrl+Shift+A',f:()=>{sel=new Set();dsSel=new Set();draw()},en:anySel},sep,
+    {t:'All',k:'Ctrl+A',tx:1,f:()=>{if(ted_s){tedTextOp('all');return}sel=new Set(objs.filter(pick));draw()}},{t:'All on Active Artboard',k:'Ctrl+Alt+A',f:()=>window.abSelectAllActive()},{t:'Deselect',k:'Ctrl+Shift+A',f:()=>{sel=new Set();dsSel=new Set();draw()},en:anySel},sep,
     {t:'Reselect',k:'Ctrl+6',f:()=>window.selReselect()},{t:'Inverse',f:selInverse},{t:'Next Object Above',k:'Ctrl+Alt+]',f:()=>selNext(1),en:S},{t:'Next Object Below',k:'Ctrl+Alt+[',f:()=>selNext(-1),en:S},sep,{t:'Same',sub:()=>window.selSameItems(),en:S},{t:'Object',sub:()=>window.selObjectItems()},sep,{t:'Save Selection…',f:()=>window.selSave(),en:S},{t:'Edit Selection…',f:()=>window.selEdit(),en:()=>window.selHasSaved()},...(window.selSavedItems?(window.selSavedItems().length?[sep,...window.selSavedItems()]:[]):[])]],
    ['Effect',()=>{const LV=(k,p)=>()=>pxPre(k,p),PD=k=>()=>pxDlg(k),L=()=>S()&&(!!FXLAST||!!window.PXLAST);return[
     {t:'Apply Last Effect',k:'Ctrl+Shift+E',f:fxApplyLast,en:L},{t:'Last Effect…',k:'Ctrl+Alt+Shift+E',f:fxLastDlg,en:L},sep,
@@ -8572,9 +8578,10 @@ if(!DK.restore())wsApply('Essentials');
     if(!en)b.disabled=true;
     if(it.sub){row.classList.add('has');const sd=document.createElement('div');sd.className='msub';build(it.sub(),sd);row.append(b,sd);
       row.addEventListener('pointerenter',()=>requestAnimationFrame(()=>{sd.classList.remove('fl');const r=sd.getBoundingClientRect();if(r.right>innerWidth)sd.classList.add('fl')}))}
-    else{b.onclick=()=>{close();b.blur();it.f()};row.appendChild(b)}
+    else{if(it.tx)b.classList.add('tx');b.onclick=()=>{close();b.blur();it.f()};row.appendChild(b)}
     host.appendChild(row)})}
-  function close(){dd.style.display='none';dd.replaceChildren();if(cur>=0)btns[cur].classList.remove('on');cur=-1;cxClose()}
+  function close(){const was=dd.style.display==='block'||cx.style.display==='block';dd.style.display='none';dd.replaceChildren();if(cur>=0)btns[cur].classList.remove('on');cur=-1;cxClose();
+    if(was&&ted_s&&document.activeElement!==ted){const E=ted_s;ted.focus();if(E.selSv){try{ted.setSelectionRange(E.selSv[0],E.selSv[1],E.selSv[2])}catch(_){}}}}/* a menu closed while typing gives the text its caret back */
   function open(i){if(cur>=0)btns[cur].classList.remove('on');cur=i;dd.replaceChildren();build(MENUS[i][1](),dd);const r=btns[i].getBoundingClientRect();btns[i].classList.add('on');
     dd.style.display='block';dd.style.left=Math.max(0,Math.min(r.left,innerWidth-dd.offsetWidth-4))+'px';dd.style.top=r.bottom+'px'}
   MENUS.forEach((m,i)=>{const b=document.createElement('button');b.type='button';b.textContent=m[0];b.id='mb'+m[0];btns.push(b);
@@ -8607,7 +8614,10 @@ if(!DK.restore())wsApply('Essentials');
   const mi=(menu,names)=>{const m=MENUS.find(q=>q[0]===menu);const all=m?m[1]():[];return names.map(n=>all.find(it=>it.t===n)).filter(Boolean)};
   const objectCtx=()=>[...mi('Edit',['Undo','Redo']),sep,...mi('Object',['Group','Ungroup','Compound Path','Clipping Mask','Blend']),sep,...mi('Object',['Transform','Arrange']),{t:'Select',sub:()=>mi('Select',['Same','Next Object Above','Next Object Below','Inverse'])},sep,...mi('Object',['Lock','Hide','Isolate Selected Group','Collect for Export','Remove Background…']),sep,...mi('Edit',['Cut','Copy','Paste','Paste in Front','Paste in Back','Clear'])];
   const canvasCtx=()=>[...mi('Edit',['Undo','Redo']),sep,...mi('Edit',['Paste','Paste in Front','Paste in Back','Paste in Place']),sep,...mi('Select',['All','Deselect','Inverse']),sep,{t:'View',sub:()=>mi('View',['Outline','Zoom In','Zoom Out','Fit Artboard in Window','Rulers','Guides','Smart Guides','Show Grid','Snap to Grid'])}];
-  cv.addEventListener('contextmenu',e=>{if(tool==='z')return;if(typeof st!=='undefined'&&st&&st.moved)return;e.preventDefault();e.stopImmediatePropagation();
+  /* right-click while typing: the type context menu (Illustrator) - the text session stays open; never the object menu that ends it and pastes an object */
+  const typeCtx=()=>[...mi('Edit',['Undo','Redo']).map(it=>({...it,tx:1})),sep,...mi('Edit',['Cut','Copy','Paste']),{t:'Delete',tx:1,f:()=>tedTextOp('delete')},sep,{t:'Select All',k:'Ctrl+A',tx:1,f:()=>tedTextOp('all')}];
+  cv.addEventListener('contextmenu',e=>{if(ted_s){e.preventDefault();e.stopImmediatePropagation();cxShow(typeCtx(),e.clientX,e.clientY);return}
+    if(tool==='z')return;if(typeof st!=='undefined'&&st&&st.moved)return;e.preventDefault();e.stopImmediatePropagation();
     const g=e.target&&e.target.closest&&e.target.closest('#layer > g'),o=g&&g.__o;if(o&&pick(o)&&!sel.has(o)){sel=new Set([o]);dsSel=new Set();draw()}
     cxShow((o&&pick(o))||sel.size?objectCtx():canvasCtx(),e.clientX,e.clientY)},true);
   addEventListener('pointerdown',e=>{if(cx.style.display==='block'&&!cx.contains(e.target))cxClose()},true);
@@ -12771,6 +12781,22 @@ const frame=now=>{if(!host||!host.isConnected){raf=0;return}const f=((now-t0)%LO
 window.natStart=(tip,t)=>{cancelAnimationFrame(raf);host=tip.querySelector('.natg');fn=N[t];if(!host||!fn)return;t0=performance.now();raf=requestAnimationFrame(frame)};
 window.natStop=()=>{cancelAnimationFrame(raf);raf=0;host=null};
 })();
+/* build 292: Cut / Copy / Paste / Delete / Select All while typing work on the text, from the keyboard, the Edit menu or the right-click menu (Illustrator).
+   Before, a menu Paste ended the typing (the new box got its placeholder text) and dropped an old copied object in the middle of the view: two texts on top of each other */
+window.tedTextOp=async function(op){const E=ted_s;if(!E)return;ted.focus();if(E.selSv){try{ted.setSelectionRange(E.selSv[0],E.selSv[1],E.selSv[2])}catch(_){}}
+  const a=Math.min(ted.selectionStart,ted.selectionEnd),b=Math.max(ted.selectionStart,ted.selectionEnd);
+  if(op==='all'){ted.select();ted.dispatchEvent(new Event('select'));return}
+  if(op==='delete'){if(a<b)document.execCommand('delete');return}
+  if(op==='copy'||op==='cut'){if(a===b)return;tedClipRn();const t=ted.value.slice(a,b).replace(/\r/g,'');try{await navigator.clipboard.writeText(t)}catch(_){try{document.execCommand('copy')}catch(__){}}
+    if(TRN)TRN.text=t;if(op==='cut'){ted.focus();ted.setSelectionRange(a,b);document.execCommand('delete')}return}
+  if(op==='paste'){let t=null;try{t=await navigator.clipboard.readText()}catch(_){}
+    if(t==null&&TRN)t=TRN.text;
+    if(t==null&&CLIP){const d=document.createElement('div');d.innerHTML='<svg>'+CLIP.items.map(i=>i.html).join('')+'</svg>';t=[...d.querySelectorAll('text')].filter(x=>!x.parentNode.closest('text')).map(x=>x.getAttribute('data-raw')!=null?x.getAttribute('data-raw'):x.textContent).join('\n')}
+    if(t==null||ted_s!==E)return;
+    if(/^\s*<svg[\s>]/i.test(t)){let w='';try{const d=new DOMParser().parseFromString(t,'image/svg+xml');if(!d.querySelector('parsererror'))w=[...d.querySelectorAll('text')].filter(x=>!x.parentNode.closest('text')).map(x=>x.getAttribute('data-raw')!=null?x.getAttribute('data-raw'):x.textContent).join('\n')}catch(_){}t=w}
+    t=t.replace(/\r\n?/g,'\n');ted.focus();ted.setSelectionRange(a,b);if(TRN)TRN.pending=!!(TRN.text===t);if(t)document.execCommand('insertText',false,t);else if(a<b)document.execCommand('delete')}};
+/* a right-button press on the canvas while typing only opens the type menu: it never ends the text or starts a new one */
+addEventListener('pointerdown',e=>{if(e.button===2&&ted_s&&cv.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}},true);
 /*TOOLS-END*/
 })();
 </script>
