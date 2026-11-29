@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 292</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 293</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -2762,13 +2762,22 @@ function boolOp(op,A,B){
   const ord=ed.slice().sort((p,q)=>p.bb[0]-q.bb[0]);
   for(let i=0;i<ord.length;i++){const e=ord[i];for(let j=i+1;j<ord.length;j++){const f=ord[j];if(f.bb[0]>e.bb[2])break;if(f.bb[3]<e.bb[1]||e.bb[3]<f.bb[1])continue;
     if(e.r===f.r){const n=e.r.pts.length,d=Math.abs(e.id-f.id);if(d===1||d===n-1)continue}
-    const X=segX(e.a,e.b,f.a,f.b);if(!X)continue;if((X.t<1e-9||X.t>1-1e-9)&&(X.u<1e-9||X.u>1-1e-9))continue;const P=[X.p[0],X.p[1]];e.x.push({t:X.t,P});f.x.push({t:X.u,P})}}
+    const X=segX(e.a,e.b,f.a,f.b);
+    if(!X){/* build 293: edges lying on the same line (shapes snapped to each other, shared sides) split each other at the ends of the overlap - before, such edges never met, so aligned shapes lost whole regions */
+      const rx=e.b[0]-e.a[0],ry=e.b[1]-e.a[1],sx=f.b[0]-f.a[0],sy=f.b[1]-f.a[1],le=Math.hypot(rx,ry),lf=Math.hypot(sx,sy);if(le<1e-9||lf<1e-9)continue;
+      if(Math.abs(rx*sy-ry*sx)>1e-9*le*lf)continue;/* not parallel */
+      if(Math.abs((f.a[0]-e.a[0])*ry-(f.a[1]-e.a[1])*rx)/le>1e-6||Math.abs((f.b[0]-e.a[0])*ry-(f.b[1]-e.a[1])*rx)/le>1e-6)continue;/* parallel but apart */
+      const te=q=>((q[0]-e.a[0])*rx+(q[1]-e.a[1])*ry)/(le*le),tf=q=>((q[0]-f.a[0])*sx+(q[1]-f.a[1])*sy)/(lf*lf);
+      const lo=Math.max(0,Math.min(te(f.a),te(f.b))),hi=Math.min(1,Math.max(te(f.a),te(f.b)));if(hi-lo<1e-9)continue;/* only touching at a point */
+      [f.a,f.b].forEach(q=>{const t=te(q);if(t>1e-9&&t<1-1e-9)e.x.push({t,P:[q[0],q[1]]})});
+      [e.a,e.b].forEach(q=>{const t=tf(q);if(t>1e-9&&t<1-1e-9)f.x.push({t,P:[q[0],q[1]]})});continue}
+    if((X.t<1e-9||X.t>1-1e-9)&&(X.u<1e-9||X.u>1-1e-9))continue;const P=[X.p[0],X.p[1]];e.x.push({t:X.t,P});f.x.push({t:X.u,P})}}
   const sub=[];ed.forEach(e=>{const xs=e.x.sort((p,q)=>p.t-q.t);let pa=e.a,ta=0;const pt=(t)=>e.sa+(e.sb-e.sa)*t;
     xs.forEach(x=>{if(x.t-ta<1e-9&&ta>0)return;sub.push({tag:e.tag,r:e.r,a:pa,b:x.P,sa:pt(ta),sb:pt(x.t)});pa=x.P;ta=x.t});
     sub.push({tag:e.tag,r:e.r,a:pa,b:e.b,sa:pt(ta),sb:e.sb})});
   /* an edge stays when the result is filled on one side of it and empty on the other */
   const IN=q=>{const a=boolIn(q,A),b=B.rings.length?boolIn(q,B):false;return op==='union'?a||b:op==='inter'?a&&b:a&&!b};
-  const keep=sub.filter(e=>{const dx=e.b[0]-e.a[0],dy=e.b[1]-e.a[1],l=Math.hypot(dx,dy);if(l<1e-9)return false;const m=[(e.a[0]+e.b[0])/2,(e.a[1]+e.b[1])/2],k=Math.min(1e-3,l*1e-3)/l;
+  const keep=sub.filter(e=>{const dx=e.b[0]-e.a[0],dy=e.b[1]-e.a[1],l=Math.hypot(dx,dy);if(l<1e-9)return false;const m=[(e.a[0]+e.b[0])/2,(e.a[1]+e.b[1])/2],k=Math.min(1e-6,l*1e-3)/l;/* build 293: the probe on both sides of an edge is 1e-6 away (it was 1e-3): edges that differ by 0.0005 (3-decimal rounding of snapped shapes) no longer fool it */
     return IN([m[0]-dy*k,m[1]+dx*k])!==IN([m[0]+dy*k,m[1]-dx*k])});
   const K=q=>Math.round(q[0]*1e4)+','+Math.round(q[1]*1e4),M=new Map();
   {const seen=new Set();for(let i=keep.length-1;i>=0;i--){const e=keep[i],a1=K(e.a),b1=K(e.b),k=a1<b1?a1+'|'+b1:b1+'|'+a1;if(seen.has(k))keep.splice(i,1);else seen.add(k)}}
@@ -2779,7 +2788,9 @@ function boolOp(op,A,B){
       const lp=last.f?last.e.sb:last.e.sa;let nx=C.find(x=>x.r===last.e.r&&Math.abs((K(x.a)===K(cur)?x.sa:x.sb)-lp)<1e-6)||C[0];
       used.add(nx);const f=K(nx.a)===K(cur);seq.push({e:nx,f});cur=f?nx.b:nx.a}
     if(K(cur)===k0&&seq.length>=2)loops.push(seq)}
-  /* rebuild each loop from the original bezier pieces */
+  return boolBuild(loops)}
+/* build 293: closed loops rebuilt from the original bezier pieces. loops = [[{e,f}...]]: e = {r,a,b,sa,sb} is a piece of ring r (sa..sb along its segments), walked forward (f) or backward; minLen = shortest loop kept */
+function boolBuild(loops,minLen){
   const outL=[];loops.forEach(seq=>{const runs=[];
     seq.forEach(({e,f})=>{const s0=f?e.sa:e.sb,s1=f?e.sb:e.sa,a=f?e.a:e.b,b=f?e.b:e.a,R=runs[runs.length-1];
       if(R&&R.r===e.r&&R.f===f){const cnt=e.r.cnt;let d=s0-R.s1;if(Math.abs(d)<1e-6||Math.abs(Math.abs(d)-cnt)<1e-6){R.s1=s1+(R.s1-s0);R.b=b;return}}
@@ -2791,12 +2802,73 @@ function boolOp(op,A,B){
       nodes[0].x=r3(R.a[0]);nodes[0].y=r3(R.a[1]);const z1=nodes[nodes.length-1];z1.x=r3(R.b[0]);z1.y=r3(R.b[1]);
       if(N.length){const L=N[N.length-1];L.o=nodes[0].o;N.push(...nodes.slice(1))}else N=nodes});
     if(N.length>2){const Z=N.pop();N[0].i=Z.i}
-    if(N.length>=2&&pcLen(N.concat([N[0]]))*z>1)outL.push(N)});
+    if(N.length>=2&&pcLen(N.concat([N[0]]))>(minLen==null?1/z:minLen))outL.push(N)});
   /* result as a new flat shape (so ops can be chained) */
   const fake={rings:[],rule:'evenodd',loops:outL};
   outL.forEach(N=>{const S=[];for(let k=0;k<N.length;k++){const a=N[k],b=N[(k+1)%N.length];S.push({c:[[a.x,a.y],a.o||[a.x,a.y],b.i||[b.x,b.y],[b.x,b.y]],cv:!!(a.o||b.i)})}
     const pts=[];S.forEach((g,k)=>{const m=g.cv?segN(g.c,1.5):1;for(let j=0;j<m;j++){const q=bzP(g.c,j/m);pts.push([q[0],q[1],k+j/m])}});if(pts.length>=3)fake.rings.push({pts,S,cnt:S.length})});
   return fake}
+/* build 293: planar arrangement of several flat shapes at once (what Illustrator's Shape Builder works on). Every edge is split at every crossing / touch ONCE (touches within 0.001 snap together, so shapes lined up by hand or rounded to 3 decimals still meet exactly),
+   the faces are read from the graph, and nothing is rounded between steps - the old way cut the shapes one after another and every step rounded, so with many shapes regions got lost and it got very slow.
+   Returns {faces:[{id,F,sig}], union(faces)}: F = one face (with its holes) as a flat shape with bezier loops, sig = indexes of the shapes covering it; union = outline of any set of faces, taken straight from the graph (no new boolean) */
+function boolInterior(F){const bx=boolBox(F),h=bx[3]-bx[1];let best=null,bw=-1;
+  for(const t of[.5,.37,.63,.25,.75,.12,.88,.06,.94]){const y=bx[1]+h*t,xs=[];F.rings.forEach(r=>{const P=r.pts,n=P.length;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];if((a[1]>y)!==(b[1]>y))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]))}});xs.sort((p,q)=>p-q);
+    for(let i=0;i+1<xs.length;i+=2){const w=xs[i+1]-xs[i];if(w>bw){bw=w;best=[(xs[i]+xs[i+1])/2,y]}}}
+  return best}
+function boolArrange(FL){
+  const TOL=1e-3,ed=[];
+  FL.forEach((F,si)=>F.rings.forEach(r=>{const P=r.pts,n=P.length;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];ed.push({si,r,a,b,sa:a[2],sb:i===n-1?r.cnt:b[2],x:[]})}}));
+  ed.forEach((e,i)=>{e.id=i;e.bb=[Math.min(e.a[0],e.b[0])-TOL,Math.min(e.a[1],e.b[1])-TOL,Math.max(e.a[0],e.b[0])+TOL,Math.max(e.a[1],e.b[1])+TOL]});
+  const ord=ed.slice().sort((p,q)=>p.bb[0]-q.bb[0]);
+  /* t along a-b when q lies within TOL of the segment (not at its ends), else null */
+  const near=(q,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy;if(l2<1e-18)return null;const t=((q[0]-a[0])*dx+(q[1]-a[1])*dy)/l2;if(t<=1e-9||t>=1-1e-9)return null;return Math.hypot(q[0]-(a[0]+t*dx),q[1]-(a[1]+t*dy))<=TOL?t:null};
+  for(let i=0;i<ord.length;i++){const e=ord[i];for(let j=i+1;j<ord.length;j++){const f=ord[j];if(f.bb[0]>e.bb[2])break;if(f.bb[3]<e.bb[1]||e.bb[3]<f.bb[1])continue;
+    if(e.r===f.r){const n=e.r.pts.length,d=Math.abs(e.id-f.id);if(d===1||d===n-1)continue}
+    const X=segX(e.a,e.b,f.a,f.b);
+    if(X){const P=[X.p[0],X.p[1]];if(X.t>1e-9&&X.t<1-1e-9)e.x.push({t:X.t,P});if(X.u>1e-9&&X.u<1-1e-9)f.x.push({t:X.u,P})}
+    for(const q of[f.a,f.b]){const t=near(q,e.a,e.b);if(t!=null)e.x.push({t,P:q})}
+    for(const q of[e.a,e.b]){const t=near(q,f.a,f.b);if(t!=null)f.x.push({t,P:q})}}}
+  const subs=[];ed.forEach(e=>{const xs=e.x.sort((p,q)=>p.t-q.t);let pa=e.a,ta=0;const pr=t=>e.sa+(e.sb-e.sa)*t;
+    xs.forEach(x=>{if(x.t-ta<1e-9&&ta>0)return;subs.push({r:e.r,a:pa,b:x.P,sa:pr(ta),sb:pr(x.t)});pa=x.P;ta=x.t});
+    subs.push({r:e.r,a:pa,b:e.b,sa:pr(ta),sb:e.sb})});
+  /* nodes: points closer than TOL are one node */
+  const nodes=[],grid=new Map(),CS=TOL*4;
+  const nid=q=>{const gx=Math.floor(q[0]/CS),gy=Math.floor(q[1]/CS);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const L=grid.get((gx+dx)+','+(gy+dy));if(L)for(const id of L){const n=nodes[id];if(Math.hypot(n[0]-q[0],n[1]-q[1])<=TOL)return id}}
+    const id=nodes.length;nodes.push([q[0],q[1]]);const k=gx+','+gy;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(id);return id};
+  /* one graph edge per pair of nodes (the same piece coming from two shapes is one edge); two half-edges each: 2i = u->v along the ring, 2i+1 = v->u */
+  const E=[],emap=new Map();
+  subs.forEach(sb=>{const u=nid(sb.a),v=nid(sb.b);if(u===v)return;const k=u<v?u+'|'+v:v+'|'+u;if(emap.has(k))return;emap.set(k,E.length);E.push({u,v,e:{r:sb.r,a:nodes[u],b:nodes[v],sa:sb.sa,sb:sb.sb}})});
+  const NH=E.length*2,tail=h=>h&1?E[h>>1].v:E[h>>1].u,head=h=>h&1?E[h>>1].u:E[h>>1].v;
+  const out=nodes.map(()=>[]),ang=new Float64Array(NH);
+  for(let h=0;h<NH;h++){const a=nodes[tail(h)],b=nodes[head(h)];ang[h]=Math.atan2(b[1]-a[1],b[0]-a[0]);out[tail(h)].push(h)}
+  const idx=new Int32Array(NH);out.forEach(L=>{L.sort((p,q)=>ang[p]-ang[q]);L.forEach((h,k)=>{idx[h]=k})});
+  /* the next half-edge keeps the face on the same side: from the reverse of h, the first edge clockwise */
+  const next=h=>{const L=out[head(h)];return L[(idx[h^1]-1+L.length)%L.length]};
+  const cyc=new Int32Array(NH).fill(-1),C=[];
+  for(let h0=0;h0<NH;h0++){if(cyc[h0]>=0)continue;const hs=[];let h=h0,g=0;while(cyc[h]<0&&g++<NH+4){cyc[h]=C.length;hs.push(h);h=next(h)}C.push({hs})}
+  /* components (union-find on nodes) */
+  const par=nodes.map((_,i)=>i),fd=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i};E.forEach(x=>{par[fd(x.u)]=fd(x.v)});
+  C.forEach(c=>{let a=0,x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;const n=c.hs.length;c.P=c.hs.map(h=>nodes[tail(h)]);for(let k=0;k<n;k++){const p=c.P[k],q=c.P[(k+1)%n];a+=p[0]*q[1]-q[0]*p[1];x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])}c.area=a/2;c.bb=[x0,y0,x1,y1];c.comp=fd(tail(c.hs[0]))});
+  const inCyc=(q,c)=>{if(q[0]<c.bb[0]||q[0]>c.bb[2]||q[1]<c.bb[1]||q[1]>c.bb[3])return false;let k=false;const P=c.P,n=P.length;for(let i=0,j=n-1;i<n;j=i++)if((P[i][1]>q[1])!==(P[j][1]>q[1])&&q[0]<(P[j][0]-P[i][0])*(q[1]-P[i][1])/(P[j][1]-P[i][1])+P[i][0])k=!k;return k};
+  const pos=C.filter(c=>c.area>1e-7),negs=C.filter(c=>c.area<-1e-7),fo=C.map(()=>-1);
+  const FC=pos.map((c,i)=>({id:i,cycles:[c]}));pos.forEach((c,i)=>{fo[C.indexOf(c)]=i});
+  negs.forEach(n=>{const q=nodes[tail(n.hs[0])];let best=null;pos.forEach((c,i)=>{if(c.comp===n.comp||!inCyc(q,c))return;if(!best||c.area<best.c.area)best={c,i}});if(best){FC[best.i].cycles.push(n);fo[C.indexOf(n)]=best.i}});
+  const seqOf=c=>c.hs.map(h=>({e:E[h>>1].e,f:!(h&1)}));
+  /* which shapes cover each cell (a point inside it is tested against every shape) */
+  FC.forEach(fc=>{const q=boolInterior({rings:fc.cycles.map(c=>({pts:c.P}))});fc.q=q;fc.sig=q?FL.reduce((a,S,i)=>boolIn(q,S)?a.concat(i):a,[]):[];fc.key=fc.sig.join(',')});
+  const fof=h=>fo[cyc[h]];
+  /* two cells with the same cover are one region: the line between them is only a crossing inside ONE shape (a compound path over itself) */
+  const gp=FC.map((_,i)=>i),gf=i=>{while(gp[i]!==i){gp[i]=gp[gp[i]];i=gp[i]}return i};
+  for(let h=0;h<NH;h+=2){const l=fof(h),r=fof(h+1);if(l>=0&&r>=0&&l!==r&&FC[l].key&&FC[l].key===FC[r].key)gp[gf(l)]=gf(r)}
+  /* the outline of a set of cells: the half-edges with a chosen cell on the left and none on the right, chained */
+  const union=set=>{const ids=new Set();[...set].forEach(f=>(f.ids||[f.id]).forEach(i=>ids.add(i)));const kept=[];for(let h=0;h<NH;h++){const l=fof(h),r=fof(h^1);if(l>=0&&ids.has(l)&&!(r>=0&&ids.has(r)))kept.push(h)}
+    const isK=new Set(kept),used=new Set(),loops=[];
+    for(const h0 of kept){if(used.has(h0))continue;const seq=[];let h=h0,g=0;while(h!=null&&!used.has(h)&&g++<NH+4){used.add(h);seq.push({e:E[h>>1].e,f:!(h&1)});const L=out[head(h)];let nx=null;for(let k=1;k<=L.length;k++){const c=L[((idx[h^1]-k)%L.length+L.length)%L.length];if(isK.has(c)){nx=c;break}}h=nx==null||nx===h0||used.has(nx)?null:nx}
+      if(seq.length>=2)loops.push(seq)}
+    return boolBuild(loops,1e-4)};
+  const groups=new Map();FC.forEach((fc,i)=>{if(!fc.key)return;const g=gf(i);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(i)});
+  const faces=[];groups.forEach((ids,g)=>{const fc=FC[ids[0]],f={id:g,ids,sig:fc.sig},F=union([f]);if(!F.rings.length)return;f.F=F;f.q=boolInterior(F)||fc.q;faces.push(f)});
+  return{faces,union}}
 const boolEmpty=F=>!F.rings.length;
 /* a face made of several separate areas becomes one face per area; holes stay with the area that contains them (Pathfinder > Divide) */
 function boolSplit(F){const R=F.rings,L=F.loops;if(!R||R.length<2||!L||L.length!==R.length)return[F];
@@ -9721,22 +9793,31 @@ let SBC=null;/* cached faces of the current selection */
 const sbArea=F=>Math.abs(F.rings.reduce((t,r)=>{const P=r.pts;let a=0;for(let k=0;k<P.length;k++){const q=P[(k+1)%P.length];a+=P[k][0]*q[1]-q[0]*P[k][1]}return t+a/2},0));
 const sbEmpty=F=>boolEmpty(F)||sbArea(F)<.05;
 function sbInterior(F){const bx=boolBox(F);for(let g=2;g<=12;g+=2)for(let a=1;a<g;a++)for(let c=1;c<g;c++){const q=[bx[0]+(bx[2]-bx[0])*a/g,bx[1]+(bx[3]-bx[1])*c/g];if(boolIn(q,F))return q}return[(bx[0]+bx[2])/2,(bx[1]+bx[3])/2]}
-const sbSrc=()=>[...sel].filter(o=>pick(o)&&!isGroup(o)&&!isText(o)&&o.g.querySelector('path,rect,ellipse')&&(SB.open||eps(o).every(pe=>getSP(pe).every(sp=>sp.closed))));
-function sbFaces(L){let faces=[];for(const o of L){normalizeObj(o);ensurePath(o);const Fo=boolFlat(o),next=[];if(sbEmpty(Fo))continue;
-    faces.forEach(fc=>{const i=boolOp('inter',fc.F,Fo),d=boolOp('diff',fc.F,Fo);if(!sbEmpty(i))next.push({F:i,src:o});if(!sbEmpty(d))next.push({F:d,src:fc.src})});
-    let rest=Fo;faces.forEach(fc=>{rest=boolOp('diff',rest,fc.F)});if(!sbEmpty(rest))next.push({F:rest,src:o});faces=next}
-  faces=faces.flatMap(fc=>boolSplit(fc.F).map(F=>({F,src:fc.src})));faces.forEach(fc=>{fc.box=boolBox(fc.F);fc.pt=sbInterior(fc.F);fc.d=spD((fc.F.loops||[]).map(N=>({pts:N,closed:true})))});return faces}
-function sbCache(){const L=objs.filter(o=>sbSrc().includes(o)),key=L.map(o=>oid(o)).join()+'|'+hi+'|'+objs.length+'|'+SB.open;if(SBC&&SBC.key===key)return SBC;SBC={key,L,faces:L.length?sbFaces(L):[]};return SBC}
+/* build 293: circle / polygon / polyline (imported SVG) were silently ignored: they become plain paths, same look */
+function sbConv(o){o.g.querySelectorAll('circle,polygon,polyline').forEach(e=>{if(e.closest('defs,[data-clipmask]'))return;const a=n=>parseFloat(e.getAttribute(n)||0);let d='';
+  if(e.tagName==='circle'){const cx=a('cx'),cy=a('cy'),r=a('r'),k=.5522847498*r;d=`M${r3(cx+r)} ${r3(cy)}C${r3(cx+r)} ${r3(cy+k)} ${r3(cx+k)} ${r3(cy+r)} ${r3(cx)} ${r3(cy+r)}C${r3(cx-k)} ${r3(cy+r)} ${r3(cx-r)} ${r3(cy+k)} ${r3(cx-r)} ${r3(cy)}C${r3(cx-r)} ${r3(cy-k)} ${r3(cx-k)} ${r3(cy-r)} ${r3(cx)} ${r3(cy-r)}C${r3(cx+k)} ${r3(cy-r)} ${r3(cx+r)} ${r3(cy-k)} ${r3(cx+r)} ${r3(cy)}Z`}
+  else{const v=(e.getAttribute('points')||'').trim().split(/[\s,]+/).map(Number).filter(n=>isFinite(n));if(v.length<6)return;d='M'+v[0]+' '+v[1];for(let i=2;i+1<v.length;i+=2)d+='L'+v[i]+' '+v[i+1];d+='Z'}
+  const pe=el('path',{d});[...e.attributes].forEach(at=>{if(!/^(cx|cy|r|points|d)$/.test(at.name))pe.setAttribute(at.name,at.value)});e.replaceWith(pe)})}
+const sbSrc=()=>[...sel].filter(o=>pick(o)&&!isGroup(o)&&!isText(o)&&o.g.querySelector('path,rect,ellipse,circle,polygon,polyline')&&(SB.open||eps(o).every(pe=>getSP(pe).every(sp=>sp.closed))));
+function sbFaces(L){const FL=[],own=[];
+  for(const o of L){sbConv(o);normalizeObj(o);ensurePath(o);const Fo=boolFlat(o);if(sbEmpty(Fo))continue;FL.push(Fo);own.push(o)}/* a shape with no area (a stroke-only line) is not part of the regions - and is left alone */
+  const A=FL.length?boolArrange(FL):{faces:[],union:()=>({rings:[],loops:[],rule:'evenodd'})};
+  const faces=A.faces.map(f=>({id:f.id,F:f.F,sig:f.sig,src:own[f.sig[f.sig.length-1]],box:boolBox(f.F),pt:f.q,d:spD((f.F.loops||[]).map(N=>({pts:N,closed:true})))}));
+  faces.union=A.union;faces.own=own;return faces}
+function sbCache(){const L=objs.filter(o=>sbSrc().includes(o)),key=L.map(o=>oid(o)).join()+'|'+hi+'|'+objs.length+'|'+SB.open;if(SBC&&SBC.key===key)return SBC;const faces=L.length?sbFaces(L):[];SBC={key,L,own:faces.own||[],faces};return SBC}
 const sbAt=(p)=>{const C=sbCache();for(let i=C.faces.length-1;i>=0;i--){const f=C.faces[i],b=f.box;if(p.x<b[0]||p.x>b[2]||p.y<b[1]||p.y>b[3])continue;if(boolIn([p.x,p.y],f.F))return f}return null};
 function sbPattern(){const md=document.getElementById('mdefs');if(!md||md.querySelector('#sbdots'))return;const p=el('pattern',{id:'sbdots',width:4,height:4,patternUnits:'userSpaceOnUse'});p.innerHTML='<rect width="4" height="4" fill="rgba(255,255,255,.35)"/><circle cx="1" cy="1" r="1" fill="#555"/><circle cx="3" cy="3" r="1" fill="#555"/>';md.appendChild(p)}
 const sbShow=(faces,del)=>{peng.replaceChildren();if(!faces.length)return;sbPattern();const g=el('g',{'pointer-events':'none'}),s=1/z;faces.forEach(f=>{g.append(el('path',{d:f.d,fill:SB.fill?'url(#sbdots)':'none','fill-rule':'evenodd',stroke:del?'#e8423c':SB.hc,'stroke-width':1.5*s}))});peng.append(g)};
 /* the colour / style the new shape takes */
 function sbStyleSrc(faces){return(faces[0]||{}).src}
-function sbApply(kind,faces){const C=sbCache(),hitS=new Set(faces),U=faces.slice(1).reduce((a,f)=>boolOp('union',a,f.F),faces[0].F),L=C.L,keep=[];let made=null;
-  const flats=new Map(L.map(o=>[o,boolFlat(o)]));
+function sbApply(kind,faces){const C=sbCache(),hitS=new Set(faces),U=C.faces.union(faces),L=C.own,keep=[];let made=null;
+  if(sbEmpty(U))return;
   if(kind!=='del'){const ref=sbStyleSrc(faces),top=L[L.length-1];made=OP.clone(ref);boolApply(made,U,ref);if(SB.pick==='swatch'){const e=fillables(made)[0];if(e&&DEF.fill){e.setAttribute('fill',DEF.fill);e.removeAttribute('data-grad')}}objs.splice(objs.indexOf(top)+1,0,made)}
-  L.forEach(o=>{/* every region belongs to ONE object (the top one that covers it): an overlap that was not used is never doubled */const mine=C.faces.filter(f=>!hitS.has(f)&&f.src===o);if(!mine.length){sbDel(o);return}const R=mine.slice(1).reduce((a,f)=>boolOp('union',a,f.F),mine[0].F);if(sbEmpty(R)){sbDel(o);return}boolApply(o,R,o);keep.push(o)});
+  L.forEach((o,oi)=>{/* a shape that nothing happened to (no region of it was used, and it is on top wherever it overlaps) is left exactly as it was: a live rectangle stays live, nothing is rounded */
+    if(!C.faces.some(f=>f.sig.includes(oi)&&(hitS.has(f)||f.src!==o))){keep.push(o);return}
+    /* every region belongs to ONE object (the top one that covers it): an overlap that was not used is never doubled */const mine=C.faces.filter(f=>!hitS.has(f)&&f.src===o);if(!mine.length){sbDel(o);return}const R=C.faces.union(mine);if(sbEmpty(R)){sbDel(o);return}boolApply(o,R,o);keep.push(o)});
   layer.replaceChildren(...objs.map(q=>q.g));sel=new Set(made?[...keep,made]:keep);SBC=null;commit();draw()}
+window.SBX={faces:L=>sbFaces(L),src:()=>sbSrc(),cache:()=>sbCache(),apply:(k,f)=>sbApply(k,f),at:p=>sbAt(p)};/* test access */
 const sbDel=o=>{o.g.remove();const i=objs.indexOf(o);if(i>=0)objs.splice(i,1);sel.delete(o)};
 let sbMode=null;const sbAlt=e=>{if(tool==='sbd')cv.classList.toggle('tl-sbd-minus',e.altKey)};
 addEventListener('keydown',sbAlt);addEventListener('keyup',sbAlt);
@@ -9750,7 +9831,7 @@ addTool({id:'sbd',name:'Shape Builder Tool',key:'Shift+M',svg:'<circle cx="9" cy
   const one=p=>{const f=sbAt(p);if(f&&!hit.has(f))hit.add(f)};
   const trav=p=>{if(last){const d=Math.hypot(p.x-last.x,p.y-last.y),n=Math.min(400,Math.ceil(d/(2/z)));for(let i=1;i<n;i++)one({x:last.x+(p.x-last.x)*i/n,y:last.y+(p.y-last.y)*i/n})}one(p);last=p;trail.push([p.x,p.y]);
     sbShow([...hit],alt);if(trail.length>1)peng.append(el('polyline',{points:trail.map(q=>q.join(',')).join(' '),fill:'none',stroke:alt?'#e8423c':'#e8423c','stroke-width':1.5/z,'stroke-linecap':'round','stroke-linejoin':'round','pointer-events':'none','data-sbtrail':'1'}))};
-  tlDrag('sbd',{down:(p,e)=>{if(sbSrc().length<1){tb5Msg('Shape Builder: select the shapes first');return false}alt=e.altKey;hit=new Set();start=p;marq=null;last=null;trail=[];if(e.shiftKey){marq={x:p.x,y:p.y};return true}trav(p);return hit.size>0||true},
+  tlDrag('sbd',{down:(p,e)=>{if(sbSrc().length<1){tb5Msg([...sel].some(o=>isGroup(o))?'Shape Builder: ungroup first (Ctrl+Shift+G) or enter the group (Isolate Selected Group)':'Shape Builder: select the shapes first');return false}alt=e.altKey;hit=new Set();start=p;marq=null;last=null;trail=[];if(e.shiftKey){marq={x:p.x,y:p.y};return true}trav(p);return hit.size>0||true},
     move:(p,e,m)=>{if(marq){const s=1/z;peng.replaceChildren(el('rect',{x:Math.min(marq.x,p.x),y:Math.min(marq.y,p.y),width:Math.abs(p.x-marq.x),height:Math.abs(p.y-marq.y),fill:'rgba(140,140,140,.1)',stroke:SB.hc,'stroke-width':s,'pointer-events':'none'}));return}trav(p)},
     up:(p,e,m)=>{peng.replaceChildren();let faces=[...hit];
       if(marq){const x0=Math.min(marq.x,p.x),x1=Math.max(marq.x,p.x),y0=Math.min(marq.y,p.y),y1=Math.max(marq.y,p.y);faces=sbCache().faces.filter(f=>{const b=f.box,cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;return cx>=x0&&cx<=x1&&cy>=y0&&cy<=y1});marq=null}

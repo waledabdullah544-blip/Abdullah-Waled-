@@ -720,3 +720,17 @@ Batch B2 (build 237-238): **Artboard tool control bar** was effectively invisibl
 - Checked each type tool: Type, Area Type, Type on a Path, Vertical Type, Vertical Area Type, Vertical Type on a Path. For each one: create, type, right-click Paste, Escape. Exactly one text object with the right words each time.
 - tests/expand.js "live shape" fails the same way before and after: a new rectangle is a plain `rect` until edited. Stale test, not a regression.
 - Test: tests/txpaste3.js.
+
+## build 293 — Shape Builder rebuilt on one planar arrangement (aligned shapes, many shapes, speed)
+The owner: "Shape Builder makes wrong interventions, I want Illustrator's accuracy, very very high". Found by comparing every region with the real coverage of the shapes pixel by pixel (random and hand-made cases):
+- **Shapes with edges on the same line lost whole regions.** Rectangles lined up on a side (top, bottom, shared side) gave 0 regions or overlapping regions: the boolean never split collinear edges at the ends of their overlap. Snapped shapes are the normal case in real work.
+- **Edges 0.0002–0.001 apart (3-decimal rounding) gave 0 regions.** The "which side is inside" probe sat 0.001 off each edge, farther than the real gap.
+- **Many shapes: lost area and very slow.** The regions were cut shape after shape and every step rounded to 3 decimals, so the error piled up until outlines no longer closed (24 shapes: 418 sample points lost, 12 s per hover/click; 16 shapes 3.4 s).
+- **New engine** (`boolArrange`): all edges of all shapes are split once at every crossing and touch (touches within 0.001 snap together), the regions are read from the planar graph, and merge / separate / delete take the outline of the chosen regions straight from the graph (no second boolean, nothing re-rounded). Curves stay Bezier pieces: two merged circles = 9 anchors, rectangle + circle = 5. 24 shapes: 50 ms, no lost area. Regions with the same cover inside one compound shape are one region. Venn of 3 circles = exactly 7 regions.
+- **A shape that nothing happened to is left exactly as it was** (same element, a live rectangle stays live). Before, every selected shape was rewritten as a rounded path.
+- **A stroke-only line in the selection was deleted** by any merge / delete. It is left alone now.
+- `circle`, `polygon` and `polyline` (SVG imports) were ignored without any message; they count as shapes now.
+- Selecting only a group says "ungroup first (Ctrl+Shift+G) or enter the group" instead of "select the shapes first".
+- `boolOp` (Pathfinder, Knife, ...) also gets the collinear split and the 1e-6 probe; its loop rebuilding moved to `boolBuild` (shared, same behaviour).
+- Not done: a stroke-only open line used as a cutter, Gap Detection.
+- Test: tests/sbd4.js (23 checks). tests/sbd0.js area helper fixed (it ignored ellipses).
