@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 297</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 298</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -8412,7 +8412,7 @@ P.innerHTML='<div id="prNone"><div class="pt" style="margin-top:0">Document</div
  '<div class="pap"><span class="pal prlk" data-pn="transparency" title="Transparency panel">Opacity</span>'+unitIn('prop','%','1','0','100')+'<select id="prFxa" class="prfxs" title="Add Effect (fx)" aria-label="Add Effect"><option value="">fx</option><option value="ds">Drop Shadow…</option><option value="ig">Inner Glow…</option><option value="og">Outer Glow…</option><option value="gb">Gaussian Blur…</option><option value="fe">Feather…</option></select></div>'+
  '<div id="prFxl"></div>'+
  '<div id="prTxt"><div class="pt">Type</div><div class="pr"><select id="prff" style="flex:1;min-width:0"></select><input id="prfs" type="number" min="1" step="1" style="width:60px"></div><div class="pr">'+tg('prCh','Character…')+tg('prPa','Paragraph…')+'</div></div>'+
- '<div class="pt">Align</div><div class="pr alg" id="pral"></div>'+
+ '<div class="pt" style="display:flex;align-items:center"><span class="prlk" data-pn="align" title="Align panel">Align</span><span style="flex:1"></span><button type="button" class="pb prmore" data-more="align" title="More Options" aria-label="More align options" style="min-width:22px;height:18px;padding:0 4px;line-height:1">•••</button></div><div class="pr alg" id="pral"></div>'+
  '<div class="pt">Quick Actions</div><div class="prq"><button type="button" class="pb" id="qG">Group</button><button type="button" class="pb" id="qU">Ungroup</button><button type="button" class="pb" id="qA">Align</button><button type="button" class="pb" id="qO">Offset Path</button><button type="button" class="pb" id="qM">Make Clipping Mask</button><button type="button" class="pb" id="qR">Release Clipping Mask</button><button type="button" class="pb" id="qF">Bring to Front</button><button type="button" class="pb" id="qB">Send to Back</button></div></div>';
 const $p=s=>P.querySelector(s),vis=(id,on)=>{$p(id).style.display=on?'':'none'};
 let LINK=false;
@@ -8452,14 +8452,14 @@ $p('#prF').addEventListener('click',e=>openSw('fill',e.currentTarget));$p('#prS'
 $p('#prff').addEventListener('change',()=>{$('#ff').value=$p('#prff').value;$('#ff').dispatchEvent(new Event('change',{bubbles:true}))});
 $p('#prfs').addEventListener('change',()=>{$('#fs').value=$p('#prfs').value;$('#fs').dispatchEvent(new Event('change',{bubbles:true}))});
 $p('#prFxa').addEventListener('change',()=>{const k=$p('#prFxa').value;$p('#prFxa').value='';if(k&&window.fxDlg)fxDlg(k)});
-P.addEventListener('click',e=>{const lk=e.target.closest('.prlk');if(lk){const n=lk.dataset.pn;if(n==='fill')openSw('fill',$p('#prF'));else if(window.prPop&&prPop(n,lk))return;else DK.open(n);return}
+P.addEventListener('click',e=>{{const mo=e.target.closest('[data-more]');if(mo){if(!(window.prPop&&prPop(mo.dataset.more,mo)))DK.open(mo.dataset.more);return}}const lk=e.target.closest('.prlk');if(lk){const n=lk.dataset.pn;if(n==='fill')openSw('fill',$p('#prF'));else if(window.prPop&&prPop(n,lk))return;else DK.open(n);return}
   const b=e.target.closest('button'),r=e.target.closest('.prfx');
   if(b&&b.dataset.del!==undefined){fxRemove(+b.dataset.del);return}
   if(r&&!b){fxDlg(null,+r.dataset.i);return}
   if(!b)return;const id=b.id;
   if(b.dataset.al){alAlign(b.dataset.al);return}
   const A={pdR:rlToggle,pdG:gridToggle,pdTG:()=>viewToggle('tg'),pdSX:()=>viewToggle('spx'),pdEA:()=>setTool('abt'),pdDS:()=>window.docSetup(),pdPF:()=>window.prefOpen('gen'),pdSG:()=>{SNAPG=!SNAPG},pdSP:snapToggle,pdSm:sgToggle,pdGV:gdToggleVis,pdGL:gdToggleLock,pdGC:gdClear,
-    prCh:()=>window.chToggle&&chToggle(),prPa:()=>window.paToggle&&paToggle(),qG:groupSel,qU:ungroupSel,qM:()=>clipMake(),qR:()=>clipRelease(),qF:()=>arrange('front'),qB:()=>arrange('back'),qA:()=>DK.open('align'),qO:()=>window.pxDlg&&pxDlg('off')}[id];
+    prCh:()=>window.chToggle&&chToggle(),prPa:()=>window.paToggle&&paToggle(),qG:groupSel,qU:ungroupSel,qM:()=>clipMake(),qR:()=>clipRelease(),qF:()=>arrange('front'),qB:()=>arrange('back'),qA:()=>{if(!(window.prPop&&prPop('align',document.getElementById('qA'))))DK.open('align')},qO:()=>window.pxDlg&&pxDlg('off')}[id];
   if(A){A();refresh();draw()}});
 P.addEventListener('change',e=>{const id=e.target.id;if(id!=='prps'&&id!=='prpe')return;const L=T(),o=L.length===1?L[0]:null;if(!o||!ellP(o))return;
   let s=parseFloat($p('#prps').value),en=parseFloat($p('#prpe').value);if(!isFinite(s)||!isFinite(en))return;s=((s%360)+360)%360;en=((en%360)+360)%360;
@@ -9036,6 +9036,7 @@ tq('#trIn').addEventListener('change',()=>{const o=tsel()[0];if(o)opmFlag(o,'dat
 DK.reg('transparency','Transparency',PNI('<rect x="3" y="3" width="12" height="12"/><rect x="9" y="9" width="12" height="12" fill="currentColor" fill-opacity=".4"/>'),TP,{dw:300,open:()=>{TP.style.display='block';trRefresh()},close:()=>{TP.style.display='none'},refresh:trRefresh});
 
 /* ======================= Appearance panel (Window > Appearance, Shift+F6) ======================= */
+{const q=document.createElement('style');q.textContent='#app .apr.sub{height:24px}#app .apr.sub .apn{margin-left:24px;font-size:11px}#app .apl{max-height:none!important;min-height:0!important}#prpop #app .apl,#flypop #app .apl{max-height:calc(100vh - 150px)!important}#app .apu{font-style:normal;color:var(--mute);margin-left:3px;font-size:11px}#app .apr .apo{width:70px!important;padding:0 4px!important}#app .apw{width:52px}#app input::placeholder{color:var(--ink);opacity:.75}#app .apn[data-fly]{cursor:pointer}';document.head.appendChild(q)}
 const AP=document.createElement('div');AP.id='app';AP.className='dkpn';AP.style.display='none';document.body.appendChild(AP);
 const EYE='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 let APK='stroke',APSIG='',APFX=-1,APXID=null;
@@ -9051,24 +9052,29 @@ function apBuild(){const L=tsel(),o=L[0];
   let h='<div class="aph"><i></i><span>'+nm+'</span></div><div class="apl">';
   {const e0=fillables(o)[0],IL=window.APX?APX.get(o):['S0','F0'],pc=v=>Math.round((v==null||v===''||isNaN(parseFloat(v))?1:parseFloat(v))*100),
      sOp=pc(e0.getAttribute('data-apx-so')!==null?e0.getAttribute('data-apx-so'):(e0.getAttribute('data-sao-so')!==null?e0.getAttribute('data-sao-so'):e0.getAttribute('stroke-opacity'))),fOp=pc(e0.getAttribute('data-apx-fo')!==null?e0.getAttribute('data-apx-fo'):e0.getAttribute('fill-opacity'));
-   const wIn=(v,id)=>'<input class="apw" type="number" min="0" step="0.5" value="'+v+'" data-w="'+id+'" title="Stroke weight (px)">',oIn=(v,id)=>'<input class="apo" type="number" min="0" max="100" step="1" value="'+v+'" data-o="'+id+'" title="Opacity (%)">';
-   const xrow=(k,id,eyeOn,label,chipH,val,on)=>'<div class="apr'+(on?' on':'')+'" data-k="'+k+'"'+(id?' data-id="'+id+'"':'')+'><button type="button" class="apey'+(eyeOn?' on':'')+'" data-eye="'+(id?'x:'+id:k)+'" title="Show / hide">'+EYE+'</button><span class="apn" title="Drag to reorder">'+label+'</span>'+chipH+'<span class="apv">'+val+'</span></div>';
+   const wIn=(v,id)=>'<input class="apw" type="number" min="0" step="0.5" list="apwl" value="'+v+'" data-w="'+id+'" title="Stroke weight (px)"><i class="apu">px</i>',oIn=(v,id)=>'<input class="apo" type="number" min="0" max="100" step="1" value="'+(+v===100?'':v)+'" placeholder="Default" data-o="'+id+'" title="Opacity (%)">';
+   /* build 298 (Illustrator): every stroke and fill has its own "Opacity:" line under it; Default = 100 % */
+   const sub=(k,id,v,oid)=>'<div class="apr sub'+((APK===k&&(k!=='x'||APXID===id))?' on':'')+'" data-k="'+k+'"'+(id?' data-id="'+id+'"':'')+'><span class="apn ap-op" data-fly="1" title="Transparency">Opacity:</span><span class="apv">'+oIn(v,oid)+'<i class="apu">%</i></span></div>';
+   const xrow=(k,id,eyeOn,label,chipH,val,on)=>'<div class="apr'+(on?' on':'')+'" data-k="'+k+'"'+(id?' data-id="'+id+'"':'')+'><button type="button" class="apey'+(eyeOn?' on':'')+'" data-eye="'+(id?'x:'+id:k)+'" title="Show / hide">'+EYE+'</button><span class="apn" data-fly="1" title="Click: options · drag: reorder">'+label+'</span>'+chipH+'<span class="apv">'+val+'</span></div>';
    const xchip=(it)=>'<button type="button" class="apc'+(!it.c||it.c==='none'?' none':'')+'" data-chip="x:'+it.id+'" title="'+(it.k==='f'?'Fill':'Stroke')+' colour" style="'+(it.c&&it.c!=='none'?'background:'+it.c:'')+'"></button>';
    IL.forEach(it=>{
-     if(it==='S0')h+=xrow('stroke',null,!R.hs,'Stroke',chip(R.S.stroke,R.gS,'stroke'),R.S.stroke==='none'?'None':wIn(+R.S.sw||0,'S0')+oIn(sOp,'S0'),APK==='stroke');
-     else if(it==='F0')h+=xrow('fill',null,!R.hf,'Fill',chip(R.S.fill==='none'&&!R.gF?'none':R.S.fill,R.gF,'fill'),R.gF?'Gradient':(R.S.fill==='none'?'None':oIn(fOp,'F0')),APK==='fill');
-     else h+=xrow('x',it.id,it.vis!==false,it.k==='f'?'Fill':'Stroke',xchip(it),(it.k==='s'?wIn(it.w==null?1:it.w,it.id):'')+oIn(it.op==null?100:it.op,it.id),APK==='x'&&APXID===it.id)})}
-  h+='<div class="apr'+(APK==='op'?' on':'')+'" data-k="op"><span class="apn" style="margin-left:24px">Opacity</span><span class="apv">'+(R.S.op===100&&R.bm==='normal'?'Default':R.S.op+'% '+(BM.find(b=>b[0]===R.bm)||BM[0])[1])+'</span></div>';
+     if(it==='S0'){h+=xrow('stroke',null,!R.hs,'Stroke:',chip(R.S.stroke,R.gS,'stroke'),R.S.stroke==='none'?'None':wIn(+R.S.sw||0,'S0'),APK==='stroke');if(R.S.stroke!=='none')h+=sub('stroke',null,sOp,'S0')}
+     else if(it==='F0'){h+=xrow('fill',null,!R.hf,'Fill:',chip(R.S.fill==='none'&&!R.gF?'none':R.S.fill,R.gF,'fill'),R.gF?'Gradient':(R.S.fill==='none'?'None':''),APK==='fill');if(R.S.fill!=='none'||R.gF)h+=sub('fill',null,fOp,'F0')}
+     else{h+=xrow('x',it.id,it.vis!==false,it.k==='f'?'Fill:':'Stroke:',xchip(it),it.k==='s'?wIn(it.w==null?1:it.w,it.id):'',APK==='x'&&APXID===it.id);h+=sub('x',it.id,it.op==null?100:it.op,it.id)}})}
+  h+='<div class="apr'+(APK==='op'?' on':'')+'" data-k="op"><span class="apn" data-fly="1" style="margin-left:24px">Opacity:</span><span class="apv">'+(R.S.op===100&&R.bm==='normal'?'Default':R.S.op+'% '+(BM.find(b=>b[0]===R.bm)||BM[0])[1])+'</span></div>';
   R.fx.forEach((x,i)=>{h+='<div class="apr fx'+(APK==='fx'&&APFX===i?' on':'')+'" data-k="fx" data-i="'+i+'"><button type="button" class="apey'+(x.off?'':' on')+'" data-eyefx="'+i+'" title="Show / hide effect">'+EYE+'</button><span class="apn">'+(window.fxName?fxName(x):(fxN[x.t]||x.t))+'</span><span class="fxi">fx</span></div>'});
   h+='</div><div class="apf"><button type="button" data-ap="addstroke" title="Add New Stroke">'+SV('<path d="M3 13L13 3" stroke-width="2.2"/>')+'</button><button type="button" data-ap="addfill" title="Add New Fill">'+SV('<rect x="3" y="3" width="10" height="10" fill="currentColor"/>')+'</button><button type="button" data-ap="fx" title="Add New Effect">'+SV('<path d="M3 13l3-8h4M5 9h4M9 13l4-5M13 13L9 8"/>')+'</button><span class="sp"></span><button type="button" data-ap="clear" title="Clear Appearance">'+SV('<circle cx="8" cy="8" r="5.5"/><path d="M4 12L12 4"/>')+'</button><button type="button" data-ap="dup" title="Duplicate Selected Item">'+SV('<rect x="2" y="2" width="8" height="8"/><rect x="6" y="6" width="8" height="8" fill="var(--panel)"/>')+'</button><button type="button" data-ap="del" title="Delete Selected Item">'+SV('<path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.7 9h5.6l.7-9"/>')+'</button></div>';
-  AP.innerHTML=h;AP.querySelector('[data-ap="dup"]').disabled=!((APK==='fx'&&APFX>=0&&R.fx[APFX])||APK==='x'||APK==='stroke'||APK==='fill');AP.querySelector('[data-ap="del"]').disabled=APK==='op'||(APK==='fx'&&!(APFX>=0&&R.fx[APFX]))}
+  h+='<datalist id="apwl">'+[0.25,0.5,0.75,1,2,3,4,5,6,7,8,9,10,20,50,100].map(v=>'<option value="'+v+'">').join('')+'</datalist>';AP.innerHTML=h;AP.querySelector('[data-ap="dup"]').disabled=!((APK==='fx'&&APFX>=0&&R.fx[APFX])||APK==='x'||APK==='stroke'||APK==='fill');AP.querySelector('[data-ap="del"]').disabled=APK==='op'||(APK==='fx'&&!(APFX>=0&&R.fx[APFX]))}
 function apRefresh(){if(AP.style.display==='none')return;const L=tsel(),o=L[0];let sg='';
   if(o){const R=apRows(o);sg=R?JSON.stringify([oid(o),R.S.fill,R.S.stroke,R.S.sw,R.S.op,R.gF,R.gS,R.hf,R.hs,R.fx,R.bm,APK,APFX,APXID,window.APX?APX.get(o):0,(function(){const e0=fillables(o)[0];return e0?[e0.getAttribute('stroke-opacity'),e0.getAttribute('fill-opacity'),e0.getAttribute('stroke-width')]:0})(),(document.getElementById('ctl')||{}).textContent]):'x'}
   if(sg===APSIG&&AP.firstChild)return;APSIG=sg;apBuild()}
 function apEach(fn){const L=tsel();if(!L.length)return false;L.forEach(o=>{normalizeObj(o);fillables(o).forEach(e=>fn(e,o))});commit();draw();return true}
 AP.addEventListener('click',e=>{const b=e.target.closest('button'),row=e.target.closest('.apr');
   /* Illustrator: the underlined Stroke / Opacity words open the Stroke / Transparency panels */
-  {const nm=e.target.closest('.apn');if(nm&&row&&!b){const k=row.dataset.k;if(k==='stroke'){DK.open('stroke');return}if(k==='op'){DK.open('transparency');return}if(k==='x'&&/stroke/i.test(nm.textContent)){DK.open('stroke');return}}}
+  {const nm=e.target.closest('.apn');if(nm&&row&&!b&&!AP.classList.contains('apdrag')){const k=row.dataset.k,fp=id=>{if(!(window.flyPanel&&flyPanel(id,nm)))DK.open(id)};
+    if(row.dataset.k){APK=k;APXID=k==='x'?row.dataset.id:null}
+    /* Illustrator: Opacity -> Transparency, Stroke -> Stroke, Fill -> Swatches, each as a drop-down right under the word */
+    if(nm.classList.contains('ap-op')||k==='op'){fp('transparency');return}if(k==='stroke'||(k==='x'&&/stroke/i.test(nm.textContent))){fp('stroke');return}if(k==='fill'||k==='x'){const c=row.querySelector('[data-chip]');if(c){c.click();return}}}}
   if(b&&b.dataset.eye&&/^x:/.test(b.dataset.eye)){const id=b.dataset.eye.slice(2);tsel().forEach(o=>{const L=APX.get(o),it=L.find(x=>x&&x.id===id);if(it){it.vis=it.vis===false?true:false;APX.set(o,L)}});commit();draw();APSIG='';apRefresh();return}
   if(b&&b.dataset.eye){const k=b.dataset.eye,a=k==='stroke'?'data-hs':'data-hf';apEach(x=>{if(x.hasAttribute(a))x.removeAttribute(a);else x.setAttribute(a,'1')});APSIG='';apRefresh();return}
   if(b&&b.dataset.eyefx!==undefined){const i=+b.dataset.eyefx;tsel().forEach(o=>{const L=fxList(o);if(L[i]){L[i].off=L[i].off?0:1;if(!L[i].off)delete L[i].off;o.g.dataset.fx=JSON.stringify(L);fxUpd(o)}});commit();draw();APSIG='';apRefresh();return}
@@ -9095,7 +9101,7 @@ AP.addEventListener('click',e=>{const b=e.target.closest('button'),row=e.target.
 AP.addEventListener('dblclick',e=>{const row=e.target.closest('.apr');if(!row||e.target.closest('button'))return;if(row.dataset.k==='fx'&&window.fxDlg)fxDlg(null,+row.dataset.i);else if(row.dataset.k==='op')DK.open('transparency')});
 /* per-item weight / opacity, drag to reorder, colour of an extra item */
 let APXT=null;
-AP.addEventListener('change',e=>{const t=e.target;if(!t.dataset||(t.dataset.w===undefined&&t.dataset.o===undefined))return;const id=t.dataset.w!==undefined?t.dataset.w:t.dataset.o,v=parseFloat(t.value);if(isNaN(v))return;
+AP.addEventListener('change',e=>{const t=e.target;if(!t.dataset||(t.dataset.w===undefined&&t.dataset.o===undefined))return;const id=t.dataset.w!==undefined?t.dataset.w:t.dataset.o;let v=parseFloat(t.value);if(isNaN(v)){if(t.dataset.o!==undefined&&t.value.trim()==='')v=100;else return}
   if(id==='S0'||id==='F0'){if(t.dataset.w!==undefined)applyStyle({sw:Math.max(0,v)},true);else apEach(x=>{const a=id==='S0'?'stroke-opacity':'fill-opacity',b=id==='S0'?'data-apx-so':'data-apx-fo';const val=Math.max(0,Math.min(100,v))/100;if(x.hasAttribute(b))x.setAttribute(b,val);else if(id==='S0'&&x.hasAttribute('data-sao-so'))x.setAttribute('data-sao-so',val);else x.setAttribute(a,val);if(val===1&&!x.hasAttribute(b))x.removeAttribute(a)})}
   else tsel().forEach(o=>{const L=APX.get(o),it=L.find(x=>x&&x.id===id);if(!it)return;if(t.dataset.w!==undefined)it.w=Math.max(0,v);else it.op=Math.max(0,Math.min(100,v));APX.set(o,L)});
   if(id!=='S0'&&id!=='F0'||t.dataset.o!==undefined){commit();draw()}APSIG='';apRefresh()});
@@ -12868,16 +12874,31 @@ if(window.MENUS){const fm=MENUS.find(m=>m[0]==='File');if(fm){const g=fm[1];fm[1
 (()=>{const st=document.createElement('style');st.textContent='#prpop{position:fixed;z-index:95;width:270px;max-height:calc(100vh - 20px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 10px 30px rgba(0,0,0,.5);display:none}#prpop.on{display:block}#prpop>.pph{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;font:600 11px "Segoe UI",Cairo,sans-serif;color:var(--mute);border-bottom:1px solid var(--sep,var(--line))}#prpop>.pph button{border:0;background:none;color:var(--mute);font-size:14px;cursor:default}';document.head.appendChild(st);
 const B=document.createElement('div');B.id='prpop';B.setAttribute('role','dialog');document.body.appendChild(B);let CUR=null;
 function close(){if(!CUR)return;const{el,par,next,disp,id,dkh}=CUR;CUR=null;delete el.__pop;el.classList.toggle('dkh',dkh);if(par){par.insertBefore(el,next&&next.parentNode===par?next:null)}el.style.display=disp;B.classList.remove('on');B.replaceChildren();const p=DK.P[id];try{p&&p.refresh&&p.refresh()}catch(_){}}
-window.prPop=(id,anchor)=>{const p=DK.P[id];if(!p||!p.el||!['stroke','transparency','appearance'].includes(id))return false;
+window.prPop=(id,anchor)=>{const p=DK.P[id];if(!p||!p.el||!['stroke','transparency','appearance','align'].includes(id))return false;
   if(CUR&&CUR.id===id){close();return true}close();
   const el=p.el;CUR={id,el,par:el.parentNode,next:el.nextSibling,disp:el.style.display,dkh:el.classList.contains('dkh')};el.__pop=true;el.classList.remove('dkh');
   const hd=document.createElement('div');hd.className='pph';hd.innerHTML='<span>'+(p.title||id)+'</span><button type="button" aria-label="Close" title="Close">×</button>';hd.lastChild.onclick=close;
   B.replaceChildren(hd,el);el.style.display='';B.classList.add('on');try{p.open&&p.open()}catch(_){}try{p.refresh&&p.refresh()}catch(_){}
   const r=anchor.getBoundingClientRect(),pr=(anchor.closest('.dkpn')||anchor).getBoundingClientRect(),w=B.offsetWidth,h=B.offsetHeight;
   let left=pr.left-w-6;if(left<4)left=Math.min(innerWidth-w-4,r.right+6);B.style.left=left+'px';B.style.top=Math.max(4,Math.min(innerHeight-h-4,r.top-8))+'px';return true};
-addEventListener('pointerdown',e=>{if(!CUR)return;if(B.contains(e.target)||(e.target.closest&&e.target.closest('.prlk,.fxm,.mdd,[role=menu],.swpop,#swpop')))return;close()},true);
-addEventListener('keydown',e=>{if(CUR&&e.key==='Escape'&&!document.querySelector('.fxm')){e.preventDefault();e.stopImmediatePropagation();close()}},true);
+addEventListener('pointerdown',e=>{if(!CUR)return;if(B.contains(e.target)||(e.target.closest&&e.target.closest('.prlk,.fxm,.mdd,[role=menu],.swpop,#swpop,#flypop,#swp,#pmMn')))return;close()},true);
+addEventListener('keydown',e=>{if(CUR&&e.key==='Escape'&&!document.querySelector('.fxm')){e.preventDefault();e.stopImmediatePropagation();if(window.flyOpenId&&flyOpenId()){flyClose();return}/* the drop-down inside closes first */close()}},true);
 window.prPopClose=close;
+})();
+/* build 298: a second-level drop-down, as in Illustrator: a click on a word or value inside a panel (Stroke, Opacity in Appearance ...) opens that panel right under it,
+   even when the panel itself is a pop-up; it closes on a click outside, Esc closes it first */
+(()=>{const st=document.createElement('style');st.textContent='#flypop{position:fixed;z-index:97;width:270px;max-height:calc(100vh - 20px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 12px 32px rgba(0,0,0,.55);display:none}#flypop.on{display:block}#flypop>.pph{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;font:600 11px "Segoe UI",Cairo,sans-serif;color:var(--mute);border-bottom:1px solid var(--sep,var(--line));cursor:move}#flypop>.pph button{border:0;background:none;color:var(--mute);font-size:14px;cursor:default}';document.head.appendChild(st);
+const B=document.createElement('div');B.id='flypop';B.setAttribute('role','dialog');document.body.appendChild(B);let CUR=null;
+function close(){if(!CUR)return;const{el,par,next,disp,id,dkh}=CUR;CUR=null;delete el.__pop;el.classList.toggle('dkh',dkh);if(par)par.insertBefore(el,next&&next.parentNode===par?next:null);el.style.display=disp;B.classList.remove('on');B.replaceChildren();const p=DK.P[id];try{p&&p.refresh&&p.refresh()}catch(_){}}
+window.flyPanel=(id,anchor)=>{const p=DK.P[id];if(!p||!p.el)return false;if(p.el.__pop&&!(CUR&&CUR.id===id))return false;/* already shown as the first-level pop-up */
+  if(CUR&&CUR.id===id){close();return true}close();
+  const el=p.el;CUR={id,el,par:el.parentNode,next:el.nextSibling,disp:el.style.display,dkh:el.classList.contains('dkh')};el.__pop=true;el.classList.remove('dkh');
+  const hd=document.createElement('div');hd.className='pph';hd.innerHTML='<span>'+(p.title||id)+'</span><button type="button" aria-label="Close" title="Close">×</button>';hd.lastChild.onclick=close;
+  B.replaceChildren(hd,el);el.style.display='';B.classList.add('on');try{p.open&&p.open()}catch(_){}try{p.refresh&&p.refresh()}catch(_){}
+  const r=anchor.getBoundingClientRect(),w=B.offsetWidth,h=B.offsetHeight;let left=Math.max(4,Math.min(innerWidth-w-4,r.left));let top=r.bottom+2;if(top+h>innerHeight-4)top=Math.max(4,r.top-h-2);B.style.left=left+'px';B.style.top=top+'px';return true};
+window.flyClose=close;window.flyOpenId=()=>CUR&&CUR.id;
+addEventListener('pointerdown',e=>{if(!CUR)return;if(B.contains(e.target)||(e.target.closest&&e.target.closest('.fxm,.mdd,[role=menu],.swpop,#swpop,#swp,#pmMn,[data-fly]')))return;close()},true);
+addEventListener('keydown',e=>{if(CUR&&e.key==='Escape'&&!document.querySelector('.fxm')){e.preventDefault();e.stopImmediatePropagation();close()}},true);
 })();
 
 /* ======================= build 286: document bleed, background contents and raster effects (New Document / Document Setup) ======================= */
@@ -13024,7 +13045,7 @@ window.tedTextOp=async function(op){const E=ted_s;if(!E)return;ted.focus();if(E.
 addEventListener('pointerdown',e=>{if(e.button===2&&ted_s&&cv.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}},true);
 /* build 297: every pop-up window can be moved by its title bar (Illustrator): the Stroke / Transparency / Appearance pop-ups from the Properties panel, every dialog,
    Character, Paragraph, Tabs, Find and Replace, the swatch pop-ups. Press anywhere in the top strip that is not a button or a field and drag; it stays on screen. */
-(()=>{const BOX='#prpop,.fxb,#chp,#pap,#frp,#swp,#swlib,#tbed,#tbpanel,#gspop,#stPk,#dlg';
+(()=>{const BOX='#prpop,#flypop,.fxb,#chp,#pap,#frp,#swp,#swlib,#tbed,#tbpanel,#gspop,#stPk,#dlg';
   {const st=document.createElement('style');st.textContent='#prpop>.pph,.fxb>b{cursor:move}.popdrag,.popdrag *{cursor:move!important;user-select:none!important}';document.head.appendChild(st)}
   let D=null;
   addEventListener('pointerdown',e=>{if(e.button!==0||!e.target.closest)return;const t=e.target,box=t.closest(BOX);if(!box)return;
@@ -13039,6 +13060,16 @@ addEventListener('pointerdown',e=>{if(e.button===2&&ted_s&&cv.contains(e.target)
     if(D.fixed){D.box.style.left=nx+'px';D.box.style.top=ny+'px'}else{D.box.__tx=D.tx+dx;D.box.__ty=D.ty+dy;D.box.style.transform='translate('+D.box.__tx+'px,'+D.box.__ty+'px)'}},true);
   addEventListener('pointerup',()=>{if(!D)return;D=null;document.body.classList.remove('popdrag')},true);
 })();
+/* build 298: the None swatch everywhere is a smooth red diagonal (an SVG line of constant width, corner to corner) on white, like Illustrator's - the old CSS gradient stops made a jagged, broken line */
+(()=>{const L="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' preserveAspectRatio='none'%3E%3Cpath d='M16 0L0 16' stroke='%23e8312b' stroke-width='2' vector-effect='non-scaling-stroke' shape-rendering='geometricPrecision'/%3E%3C/svg%3E\") center/100% 100% no-repeat";
+  const st=document.createElement('style');st.textContent=['nav #fqf.none','.swb.none','.sc.none','.prchip.none','.pai.none','#app .apr .apc.none','#clp .clf.none','#swatchesP .sc.none','.apc.none','.swc.none'].join(',')+'{background:'+L+',#fff!important}'+
+    'nav #fqs.none{background:'+L+',#fff!important;border:1px solid #6a6a6a!important;box-shadow:0 0 0 1px var(--line)!important}';
+  document.head.appendChild(st)})();
+/* build 298: in the control bar the words Stroke and Opacity open the Stroke / Transparency panel as a drop-down under them (Illustrator) */
+(()=>{const bar=document.getElementById('fsbar');if(!bar)return;const st=document.createElement('style');st.textContent='#fsbar .ctlk{text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}#fsbar .ctlk:hover{color:#fff;text-decoration-style:solid}';document.head.appendChild(st);
+  [['Stroke','stroke'],['Opacity','transparency']].forEach(([w,id])=>{const lab=[...bar.querySelectorAll('label')].find(l=>l.firstChild&&l.firstChild.nodeType===3&&l.firstChild.nodeValue.trim()===w);if(!lab)return;
+    const sp=document.createElement('span');sp.className='ctlk';sp.dataset.fly='1';sp.textContent=w;sp.title=w==='Stroke'?'Stroke panel':'Transparency panel';lab.firstChild.replaceWith(sp);
+    sp.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(!(window.flyPanel&&flyPanel(id,sp)))DK.open(id)})})})();
 /*TOOLS-END*/
 })();
 </script>

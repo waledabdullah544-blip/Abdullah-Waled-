@@ -789,3 +789,20 @@ The owner: "the overlaps are not accurate, it does not read the intersections ri
   - They always stay reachable on screen.
   - Fields and buttons in the title area keep working.
   - Test: tests/popdrag.js.
+
+## build 298 — Appearance like Illustrator, drop-down panels, Align pop-up, None swatch
+- **Align opened cut off:** from the Properties panel it opened docked at the bottom of the right column, where it was squeezed on smaller screens. Quick Actions › Align, the underlined "Align" title and a new ••• (More Options) button now open the whole Align panel as a pop-up next to Properties, nothing cut, like Illustrator.
+- **Appearance:**
+  - The rows read like Illustrator's:
+    - "Stroke:" shows its weight with its unit and a list of standard weights (0.25 to 100);
+    - every stroke and every fill has its own "Opacity:" line under it, showing Default at 100 %;
+    - the object's "Opacity:" line is last.
+  - Before, two bare numbers (e.g. "50 100") sat on the stroke row with no label.
+  - The list grows to show every row; before, its fixed height hid the last line.
+- **Drop-downs under the clicked word** (a second pop-up level, as in Illustrator):
+  - In Appearance, "Stroke:" opens the Stroke panel right under it, "Opacity:" opens Transparency and "Fill:" opens the swatches. The words Stroke and Opacity in the control bar do the same.
+  - Appearance stays open while a drop-down is open.
+  - Esc and a click outside close the drop-down first.
+  - The drop-down moves by its title bar like the other pop-ups.
+- **None swatch:** a smooth red diagonal of constant width from corner to corner on white (an SVG line) in the toolbar, the swatches, Appearance, Properties and the colour panels. The CSS gradient stops drew a jagged, broken line. With None the stroke box in the toolbar is a white square with the red line, as in Illustrator.
+- Test: tests/apflyout.js. tests/layers3.js "Options persist after reload" fails at random before and after (reload timing), not a regression.
