@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 299</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 300</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -13122,6 +13122,262 @@ addEventListener('pointerdown',e=>{if(e.button===2&&ted_s&&cv.contains(e.target)
     for(const h of [32,28,25,22,20]){if(h<32){nav.setAttribute('data-tbh',String(h));nav.style.setProperty('--tbh',h+'px')}if(sc.scrollHeight<=sc.clientHeight+1)break}};
   const go=()=>{try{place();fit()}catch(_){}};setTimeout(go,0);setTimeout(go,400);addEventListener('resize',()=>requestAnimationFrame(fit));
   new MutationObserver(()=>{clearTimeout(go.t);go.t=setTimeout(go,60)}).observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});})();
+/* ======================= build 300: Image Trace (Illustrator) =======================
+   Colour, grey or black-and-white tracing of any placed image into clean vectors. Colours are reduced with k-means in Lab, lone pixels and specks are merged,
+   and every border between two colours is followed on the pixel-edge grid, smoothed and fitted with Bezier curves ONCE and shared by both colours, so
+   neighbours always meet exactly. Overlapping (Illustrator's default for colour) stacks each colour under the ones above it: no background hairline can show.
+   Runs in a Web Worker (the window stays responsive); Window > Image Trace, Object > Image Trace, and the Image Trace button of the Properties panel. */
+(()=>{
+const ENGINE=function ITRACE(){
+'use strict';
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+/* ---------- colour ---------- */
+const s2l=c=>{c/=255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4)};
+const L2S=new Float32Array(256);for(let i=0;i<256;i++)L2S[i]=s2l(i);
+function rgb2lab(r,g,b,o,k){const R=L2S[r],G=L2S[g],B=L2S[b];let x=(R*0.4124+G*0.3576+B*0.1805)/0.95047,y=R*0.2126+G*0.7152+B*0.0722,z=(R*0.0193+G*0.1192+B*0.9505)/1.08883;
+  const f=t=>t>0.008856?Math.cbrt(t):7.787*t+16/116;x=f(x);y=f(y);z=f(z);o[k]=116*y-16;o[k+1]=500*(x-y);o[k+2]=200*(y-z)}
+const hex=(r,g,b)=>'#'+[r,g,b].map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,'0')).join('');
+/* ---------- edge-preserving pre-filter (for photos): a 5x5 mean of the neighbours that are close in colour ---------- */
+function prefilter(px,w,h,amt){if(amt<=0)return px;const out=new Uint8ClampedArray(px.length),T=(8+amt*0.6)**2,R=amt>50?2:1;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,r=px[i],g=px[i+1],b=px[i+2];let sr=0,sg=0,sb=0,n=0;
+    for(let dy=-R;dy<=R;dy++){const yy=y+dy;if(yy<0||yy>=h)continue;for(let dx=-R;dx<=R;dx++){const xx=x+dx;if(xx<0||xx>=w)continue;const j=(yy*w+xx)*4,dr=px[j]-r,dg=px[j+1]-g,db=px[j+2]-b;if(dr*dr+dg*dg+db*db<=T){sr+=px[j];sg+=px[j+1];sb+=px[j+2];n++}}}
+    out[i]=sr/n;out[i+1]=sg/n;out[i+2]=sb/n;out[i+3]=px[i+3]}return out}
+/* ---------- quantisation: labels per pixel (-1 = transparent) ---------- */
+function quantize(px,w,h,opt){const N=w*h,lab=new Int32Array(N);let K=0,pal=[];
+  if(opt.mode==='bw'){const t=opt.threshold==null?128:opt.threshold;for(let i=0;i<N;i++){const a=px[i*4+3];if(a<128){lab[i]=-1;continue}const y=0.299*px[i*4]+0.587*px[i*4+1]+0.114*px[i*4+2];lab[i]=y<t?0:1}K=2;pal=[[0,0,0],[255,255,255]];return{lab,K,pal}}
+  /* features: Lab (colour) or L only (grey) */
+  const dim=opt.mode==='gray'?1:3,F=new Float32Array(N*3);for(let i=0;i<N;i++){rgb2lab(px[i*4],px[i*4+1],px[i*4+2],F,i*3)}
+  K=clamp(opt.colors|0,2,64);
+  /* sample */
+  const idx=[];for(let i=0;i<N;i++)if(px[i*4+3]>=128)idx.push(i);if(!idx.length)return{lab:lab.fill(-1),K:0,pal:[]};
+  const S=Math.min(idx.length,60000),samp=new Int32Array(S);let seed=12345;const rnd=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff;
+  for(let i=0;i<S;i++)samp[i]=idx[Math.floor(rnd()*idx.length)];
+  const d2=(i,C,k)=>{let s=0;for(let q=0;q<dim;q++){const t=F[i*3+q]-C[k*3+q];s+=t*t}return s};
+  /* k-means++ init */
+  const C=new Float32Array(K*3),D=new Float32Array(S).fill(1e30);let first=samp[0];for(let q=0;q<3;q++)C[q]=F[first*3+q];
+  for(let k=1;k<K;k++){let tot=0;for(let s=0;s<S;s++){const v=d2(samp[s],C,k-1);if(v<D[s])D[s]=v;tot+=D[s]}let r=rnd()*tot,pick=samp[S-1];for(let s=0;s<S;s++){r-=D[s];if(r<=0){pick=samp[s];break}}for(let q=0;q<3;q++)C[k*3+q]=F[pick*3+q]}
+  const as=new Int32Array(S);
+  for(let it=0;it<16;it++){const sum=new Float64Array(K*3),cnt=new Float64Array(K);let moved=0;
+    for(let s=0;s<S;s++){const i=samp[s];let b=0,bd=1e30;for(let k=0;k<K;k++){const v=d2(i,C,k);if(v<bd){bd=v;b=k}}if(as[s]!==b){as[s]=b;moved++}cnt[b]++;for(let q=0;q<3;q++)sum[b*3+q]+=F[i*3+q]}
+    for(let k=0;k<K;k++)if(cnt[k]){for(let q=0;q<3;q++)C[k*3+q]=sum[k*3+q]/cnt[k]}else{const i=samp[Math.floor(rnd()*S)];for(let q=0;q<3;q++)C[k*3+q]=F[i*3+q]}
+    if(it>3&&moved<S*0.002)break}
+  for(let i=0;i<N;i++){if(px[i*4+3]<128){lab[i]=-1;continue}let b=0,bd=1e30;for(let k=0;k<K;k++){const v=d2(i,C,k);if(v<bd){bd=v;b=k}}lab[i]=b}
+  return{lab,K,pal:null,C}}
+/* ---------- a 3x3 majority (mode) filter on the labels: lone pixels and ragged edges from noise go, real shapes stay ---------- */
+function modeFilter(lab,w,h,passes){let A=lab;for(let p=0;p<passes;p++){const B=new Int32Array(A.length);const cnt=new Map();
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,c=A[i];if(c<0){B[i]=c;continue}cnt.clear();let best=c,bn=0;
+    for(let dy=-1;dy<=1;dy++){const yy=y+dy;if(yy<0||yy>=h)continue;for(let dx=-1;dx<=1;dx++){const xx=x+dx;if(xx<0||xx>=w)continue;const v=A[yy*w+xx];if(v<0)continue;const n=(cnt.get(v)||0)+1;cnt.set(v,n);if(n>bn||(n===bn&&v===c)){bn=n;best=v}}}
+    B[i]=(cnt.get(c)||0)>=bn?c:(bn>=5?best:c)}A=B}return A}
+/* ---------- regions: 4-connected components, small ones merged into the neighbour they share most border with ---------- */
+function regions(lab,w,h,noise,thin,C){const N=w*h,reg=new Int32Array(N).fill(-1),rl=[],ra=[];const st=new Int32Array(N);
+  for(let i=0;i<N;i++){if(reg[i]>=0||lab[i]<0)continue;const id=rl.length,L=lab[i];rl.push(L);let n=0,top=0;st[top++]=i;reg[i]=id;
+    while(top){const p=st[--top];n++;const x=p%w,y=(p/w)|0;
+      if(x>0){const q=p-1;if(reg[q]<0&&lab[q]===L){reg[q]=id;st[top++]=q}}if(x<w-1){const q=p+1;if(reg[q]<0&&lab[q]===L){reg[q]=id;st[top++]=q}}
+      if(y>0){const q=p-w;if(reg[q]<0&&lab[q]===L){reg[q]=id;st[top++]=q}}if(y<h-1){const q=p+w;if(reg[q]<0&&lab[q]===L){reg[q]=id;st[top++]=q}}}ra.push(n)}
+  if(noise>1||thin>0){/* merge small regions (and thin ones: the soft rim along an edge, whose colour is a blend of its two neighbours), smallest / thinnest first */
+    const R=rl.length,par=new Int32Array(R);for(let r=0;r<R;r++)par[r]=r;const f=r=>{while(par[r]!==r){par[r]=par[par[r]];r=par[r]}return r};const area=ra.slice();
+    /* border counts per region pair */
+    const nb=new Map();const add=(a,b)=>{if(a<0||b<0||a===b)return;const k=a<b?a*R+b:b*R+a;nb.set(k,(nb.get(k)||0)+1)};
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(x<w-1)add(reg[i],reg[i+1]);if(y<h-1)add(reg[i],reg[i+w])}
+    const adj=Array.from({length:R},()=>new Map());nb.forEach((c,k)=>{const a=Math.floor(k/R),b=k%R;adj[a].set(b,c);adj[b].set(a,c)});
+    const per=new Float64Array(R);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,r=reg[i];if(r<0)continue;if(x===0||reg[i-1]!==r)per[r]++;if(x===w-1||reg[i+1]!==r)per[r]++;if(y===0||reg[i-w]!==r)per[r]++;if(y===h-1||reg[i+w]!==r)per[r]++}
+    const thick=r=>2*ra[r]/Math.max(1,per[r]);
+    /* a thin region is only a soft edge when its colour lies between the colours of its two main neighbours (Lab) - a thin dark letter next to white is kept */
+    const cd=(a,b)=>C?Math.hypot(C[a*3]-C[b*3],C[a*3+1]-C[b*3+1],C[a*3+2]-C[b*3+2]):0;
+    const blend=r=>{if(!C)return false;const nb2=[...adj[r].entries()].sort((a,b)=>b[1]-a[1]);if(nb2.length<2)return false;const L=rl[r],A=rl[nb2[0][0]],B=rl[nb2[1][0]];if(A===B)return false;const ab=cd(A,B);return ab>6&&cd(L,A)+cd(L,B)<=ab*1.12};
+    /* a small island whose colour is close to the shape around it (gradient / noise speckle) */
+    const near=r=>{if(!C||ra[r]>=w*h*0.0008)return false;let bq=-1,bc=-1;adj[r].forEach((c,q)=>{if(c>bc){bc=c;bq=q}});return bq>=0&&rl[bq]!==rl[r]&&cd(rl[r],rl[bq])<10};
+    const bad=r=>ra[r]<noise||(thin>0&&thick(r)<thin&&ra[r]<w*h*0.02&&blend(r))||near(r);
+    const order=[...Array(R).keys()].filter(bad).sort((a,b)=>(ra[a]<noise?0:1)-(ra[b]<noise?0:1)||ra[a]-ra[b]);
+    for(const r0 of order){const r=f(r0);if(r!==r0&&area[r]>=noise)continue;if(r===r0&&!bad(r0))continue;let best=-1,bc=-1;adj[r].forEach((c,q)=>{const t=f(q);if(t===r)return;if(c>bc||(c===bc&&area[t]>area[best])){bc=c;best=t}});if(best<0)continue;
+      par[r]=best;area[best]+=area[r];adj[r].forEach((c,q)=>{const t=f(q);if(t===best)return;adj[best].set(t,(adj[best].get(t)||0)+c);adj[t].set(best,(adj[t].get(best)||0)+c)})}
+    for(let i=0;i<N;i++)if(reg[i]>=0)reg[i]=f(reg[i]);
+    /* relabel compactly; a merged region takes its new owner's colour */
+    const map=new Int32Array(R).fill(-1),nl=[];for(let i=0;i<N;i++){const r=reg[i];if(r<0)continue;if(map[r]<0){map[r]=nl.length;nl.push(rl[r])}reg[i]=map[r]}
+    return{reg,rl:nl}}
+  return{reg,rl}}
+/* ---------- crack-edge graph: chains between junctions, each fitted once and shared by the two regions ---------- */
+function boundaries(reg,w,h){const W=w+1,R=(x,y)=>x<0||y<0||x>=w||y>=h?-2:reg[y*w+x];
+  /* edge ids: horizontal edge at vertex (x,y)->(x+1,y): id = (y*W+x)*2 ; vertical (x,y)->(x,y+1): id+1. present if the regions on both sides differ */
+  const isH=(x,y)=>x>=0&&x<w&&y>=0&&y<=h&&R(x,y-1)!==R(x,y),isV=(x,y)=>x>=0&&x<=w&&y>=0&&y<h&&R(x-1,y)!==R(x,y);
+  const deg=(x,y)=>(isH(x,y)?1:0)+(isH(x-1,y)?1:0)+(isV(x,y)?1:0)+(isV(x,y-1)?1:0);
+  /* a vertex is a junction when it is not a plain pass-through of one boundary between the same two regions */
+  const junc=(x,y)=>{const d=deg(x,y);if(d===0)return false;if(d!==2)return true;const a=R(x-1,y-1),b=R(x,y-1),c=R(x-1,y),e=R(x,y);const s=new Set([a,b,c,e]);return s.size>2};
+  const used=new Uint8Array(W*(h+1)*2);const chains=[];
+  /* step from vertex along an edge direction; dirs: 0=+x,1=+y,2=-x,3=-y */
+  const edgeAt=(x,y,dir)=>dir===0?(isH(x,y)?(y*W+x)*2:-1):dir===2?(isH(x-1,y)?(y*W+x-1)*2:-1):dir===1?(isV(x,y)?(y*W+x)*2+1:-1):(isV(x,y-1)?((y-1)*W+x)*2+1:-1);
+  const DX=[1,0,-1,0],DY=[0,1,0,-1];
+  /* the regions left and right of a directed edge */
+  const sides=(x,y,dir)=>{if(dir===0)return[R(x,y-1),R(x,y)];if(dir===2)return[R(x-1,y),R(x-1,y-1)];if(dir===1)return[R(x,y),R(x-1,y)];return[R(x-1,y-1),R(x,y-1)]};
+  const walk=(x0,y0,dir0)=>{const pts=[[x0,y0]];let x=x0,y=y0,dir=dir0;const[L,Rr]=sides(x,y,dir);
+    for(let g=0;g<4*W*(h+1);g++){const e=edgeAt(x,y,dir);used[e]=1;x+=DX[dir];y+=DY[dir];pts.push([x,y]);if(x===x0&&y===y0)break;if(junc(x,y))break;
+      /* continue on the one other unused edge that keeps the same left / right regions */
+      let nd=-1;for(const d of[(dir+3)%4,dir,(dir+1)%4]){const e2=edgeAt(x,y,d);if(e2<0||used[e2])continue;const s=sides(x,y,d);if(s[0]===L&&s[1]===Rr){nd=d;break}}if(nd<0)break;dir=nd}
+    return{pts,L,R:Rr,closed:pts.length>2&&pts[0][0]===x&&pts[0][1]===y}};
+  for(let y=0;y<=h;y++)for(let x=0;x<=w;x++){if(!junc(x,y))continue;for(let d=0;d<4;d++){const e=edgeAt(x,y,d);if(e<0||used[e])continue;chains.push(walk(x,y,d))}}
+  /* boundaries with no junction: closed loops */
+  for(let y=0;y<=h;y++)for(let x=0;x<=w;x++){for(const d of[0,1]){const e=edgeAt(x,y,d);if(e<0||used[e])continue;chains.push(walk(x,y,d))}}
+  return chains}
+/* ---------- curve fitting (Schneider) ---------- */
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],addv=(a,b)=>[a[0]+b[0],a[1]+b[1]],mul=(a,s)=>[a[0]*s,a[1]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1],len=a=>Math.hypot(a[0],a[1]),nrm=a=>{const l=len(a)||1;return[a[0]/l,a[1]/l]};
+function bez(c,t){const u=1-t;return[u*u*u*c[0][0]+3*u*u*t*c[1][0]+3*u*t*t*c[2][0]+t*t*t*c[3][0],u*u*u*c[0][1]+3*u*u*t*c[1][1]+3*u*t*t*c[2][1]+t*t*t*c[3][1]]}
+function bezD(c,t){const u=1-t;return[3*u*u*(c[1][0]-c[0][0])+6*u*t*(c[2][0]-c[1][0])+3*t*t*(c[3][0]-c[2][0]),3*u*u*(c[1][1]-c[0][1])+6*u*t*(c[2][1]-c[1][1])+3*t*t*(c[3][1]-c[2][1])]}
+function bezDD(c,t){const u=1-t;return[6*u*(c[2][0]-2*c[1][0]+c[0][0])+6*t*(c[3][0]-2*c[2][0]+c[1][0]),6*u*(c[2][1]-2*c[1][1]+c[0][1])+6*t*(c[3][1]-2*c[2][1]+c[1][1])]}
+function chordU(P){const u=[0];for(let i=1;i<P.length;i++)u.push(u[i-1]+len(sub(P[i],P[i-1])));const L=u[u.length-1]||1;return u.map(v=>v/L)}
+function genB(P,u,t1,t2){const a=P[0],b=P[P.length-1];let C00=0,C01=0,C11=0,X0=0,X1=0;
+  for(let i=0;i<P.length;i++){const t=u[i],v=1-t,b1=3*t*v*v,b2=3*t*t*v,A1=mul(t1,b1),A2=mul(t2,b2);C00+=dot(A1,A1);C01+=dot(A1,A2);C11+=dot(A2,A2);
+    const tmp=sub(P[i],addv(mul(a,v*v*v+b1),mul(b,b2+t*t*t)));X0+=dot(A1,tmp);X1+=dot(A2,tmp)}
+  const det=C00*C11-C01*C01,seg=len(sub(b,a));let al=0,be=0;if(Math.abs(det)>1e-12){al=(X0*C11-X1*C01)/det;be=(C00*X1-C01*X0)/det}
+  if(al<seg*1e-3||be<seg*1e-3||al>seg*3||be>seg*3){al=be=seg/3}
+  return[a,addv(a,mul(t1,al)),addv(b,mul(t2,be)),b]}
+function maxErr(P,c,u){let m=0,mi=(P.length/2)|0;for(let i=1;i<P.length-1;i++){const d=len(sub(bez(c,u[i]),P[i]));if(d>m){m=d;mi=i}}return[m,mi]}
+function reparam(P,c,u){return u.map((t,i)=>{const d=sub(bez(c,t),P[i]),d1=bezD(c,t),d2=bezDD(c,t),num=dot(d,d1),den=dot(d1,d1)+dot(d,d2);if(Math.abs(den)<1e-12)return t;return clamp(t-num/den,0,1)})}
+function fit(P,t1,t2,tol,out,depth){if(P.length===2){const s=len(sub(P[1],P[0]))/3;out.push([P[0],addv(P[0],mul(t1,s)),addv(P[1],mul(t2,s)),P[1]]);return}
+  let u=chordU(P),c=genB(P,u,t1,t2),[e,si]=maxErr(P,c,u);if(e<=tol){out.push(c);return}
+  if(e<=tol*4){for(let k=0;k<6;k++){u=reparam(P,c,u);c=genB(P,u,t1,t2);[e,si]=maxErr(P,c,u);if(e<=tol){out.push(c);return}}}
+  if(depth>24||P.length<4){out.push(c);return}
+  si=clamp(si,1,P.length-2);const tc=nrm(sub(P[si-1],P[si+1]));fit(P.slice(0,si+1),t1,tc,tol,out,depth+1);fit(P.slice(si),mul(tc,-1),t2,tol,out,depth+1)}
+/* ---------- a chain of pixel corners -> smooth curve pieces ---------- */
+function smoothChain(pts,closed,opt){let P=pts.map(p=>[p[0],p[1]]);if(closed)P.pop();const n=P.length;if(n<2)return null;
+  /* 1. corners: the turn between the mean directions of ~K px before and after */
+  const K=clamp(Math.round(2+opt.cornerWin),2,8),cosT=Math.cos(Math.PI*(0.22+0.5*(1-opt.corners/100)));const idx=i=>closed?((i%n)+n)%n:clamp(i,0,n-1);
+  const corner=new Uint8Array(n);if(!closed){corner[0]=1;corner[n-1]=1}
+  /* the image's own corners stay sharp */
+  if(opt.W)for(let i=0;i<n;i++){const x=P[i][0],y=P[i][1];if((x===0||x===opt.W)&&(y===0||y===opt.H))corner[i]=1}
+  if(n>4&&opt.corners>0){const ang=new Float32Array(n);for(let i=0;i<n;i++){if(!closed&&(i<1||i>n-2))continue;const a=P[idx(i-K)],b=P[i],c=P[idx(i+K)],v1=nrm(sub(b,a)),v2=nrm(sub(c,b));ang[i]=dot(v1,v2)}
+    for(let i=0;i<n;i++){if(!closed&&(i<1||i>n-2))continue;if(ang[i]<cosT){let lo=true;for(let j=-K+1;j<K;j++){if(j&&ang[idx(i+j)]<ang[i]-1e-9){lo=false;break}}if(lo)corner[i]=1}}}
+  /* 2. smooth between corners: a running mean over the pixel staircase (radius from fidelity), corners and chain ends fixed */
+  const rad=opt.rad,S=P.map(p=>p.slice());
+  for(let pass=0;pass<2;pass++){const Q=S.map(p=>p.slice());for(let i=0;i<n;i++){if(corner[i])continue;let sx=0,sy=0,sw=0;
+      for(let j=-rad;j<=rad;j++){const k=idx(i+j);if(!closed&&(i+j<0||i+j>=n))continue;let blocked=false;const st=j<0?-1:1;for(let q=st;Math.abs(q)<=Math.abs(j);q+=st){if(corner[idx(i+q)]&&q!==j){blocked=true;break}}if(blocked)continue;const wgt=1-Math.abs(j)/(rad+1);sx+=Q[k][0]*wgt;sy+=Q[k][1]*wgt;sw+=wgt}
+      if(sw>0){S[i][0]=sx/sw;S[i][1]=sy/sw}}}
+  return{S,corner,closed}}
+function fitChain(sc,opt){const{S,corner,closed}=sc,n=S.length,tol=opt.tol,segs=[];const cs=[];for(let i=0;i<n;i++)if(corner[i])cs.push(i);
+  let starts=cs;if(closed&&!cs.length){/* no corner: start at the point of highest curvature */let best=0,bv=2;for(let i=0;i<n;i++){const a=S[(i-3+n)%n],b=S[i],c=S[(i+3)%n],v=dot(nrm(sub(b,a)),nrm(sub(c,b)));if(v<bv){bv=v;best=i}}starts=[best]}
+  const piece=(a,b)=>{const P=[];if(b>a)for(let i=a;i<=b;i++)P.push(S[i]);else{for(let i=a;i<n;i++)P.push(S[i]);for(let i=0;i<=b;i++)P.push(S[i])}return P};
+  const pairs=[];if(closed){for(let k=0;k<starts.length;k++)pairs.push([starts[k],starts[(k+1)%starts.length]])}else{for(let k=0;k+1<starts.length;k++)pairs.push([starts[k],starts[k+1]])}
+  if(closed&&starts.length===1)pairs[0]=[starts[0],starts[0]];
+  for(const[a,b]of pairs){let P=closed&&a===b?piece(a,(a-1+n)%n).concat([S[a]]):piece(a,b);
+    /* remove duplicates */P=P.filter((p,i)=>i===0||len(sub(p,P[i-1]))>1e-6);if(P.length<2)continue;
+    /* straight enough -> a line */
+    const A=P[0],B=P[P.length-1],AB=sub(B,A),L=len(AB);let md=0;if(L>1e-9)for(const p of P){const d=Math.abs((p[0]-A[0])*AB[1]-(p[1]-A[1])*AB[0])/L;if(d>md)md=d}
+    if(L>1e-9&&md<=tol*(opt.lines?1:.5)&&P.length>2){segs.push([A,A,B,B,1]);continue}
+    const kq=Math.min(3,P.length-1),t1=nrm(sub(P[kq],P[0])),t2=nrm(sub(P[P.length-1-kq],P[P.length-1]));const out=[];
+    if(closed&&a===b){/* a smooth loop: tangents at the seam from both sides */const tc=nrm(sub(P[1],P[P.length-2]));fit(P,tc,mul(tc,-1),tol,out,0)}else fit(P,t1,t2,tol,out,0);
+    out.forEach(c=>segs.push(c))}
+  return segs}
+/* ---------- main ---------- */
+function trace(px,w,h,opt){opt=Object.assign({mode:'color',colors:16,paths:70,corners:60,noise:null,threshold:128,ignoreWhite:false,smooth:30,lines:true,method:'overlap'},opt||{});
+  const t0=Date.now();if(opt.mode!=='bw'&&opt.smooth>0)px=prefilter(px,w,h,opt.smooth);
+  const Q=quantize(px,w,h,opt);if(opt.noise>0&&opt.mode!=='bw')Q.lab=modeFilter(Q.lab,w,h,opt.noise>40?2:1);
+  const noise=opt.noise==null?Math.max(4,Math.round(w*h*0.00012)):opt.noise;const RG=regions(Q.lab,w,h,Math.max(1,noise|0),opt.mode==='bw'?0:(opt.thin||0),Q.C);const reg=RG.reg,rl=RG.rl,NR=rl.length;
+  /* colour of each final label = mean of its pixels (in the ORIGINAL image) */
+  const K=Math.max(Q.K,1),sr=new Float64Array(K),sg=new Float64Array(K),sb=new Float64Array(K),cn=new Float64Array(K);
+  for(let i=0;i<w*h;i++){const r=reg[i];if(r<0)continue;const L=rl[r];sr[L]+=px[i*4];sg[L]+=px[i*4+1];sb[L]+=px[i*4+2];cn[L]++}
+  const col=[];for(let k=0;k<K;k++){if(opt.mode==='bw')col.push(k===0?'#000000':'#ffffff');else col.push(cn[k]?hex(sr[k]/cn[k],sg[k]/cn[k],sb[k]/cn[k]):'#000000')}
+  const chains=boundaries(reg,w,h);
+  /* fidelity: paths 0..100 -> tolerance 2.2..0.25 px and smoothing radius 3..1 */
+  const fo={tol:2.2-1.95*(opt.paths/100),rad:Math.round(3-2*(opt.paths/100)),corners:opt.corners,cornerWin:2*(1-opt.paths/100)+1,lines:opt.lines,W:w,H:h};
+  const fitted=chains.map(c=>{const sc=smoothChain(c.pts,c.closed,fo);return sc?fitChain(sc,fo):[]});
+  /* output paths built from the shared fitted chains: a set of regions -> its outline cycles */
+  const f2=v=>Math.round(v*100)/100;let anchors=0,npaths=0;
+  const outline=inSet=>{/* chains with the set on exactly one side, walked with the set on the left */
+    const E=[];chains.forEach((c,i)=>{const a=c.L>=0&&inSet(c.L),b=c.R>=0&&inSet(c.R);if(a===b)return;E.push({i,fw:a})});
+    const pt=(e,end)=>{const c=chains[e.i];const p=(e.fw!==end)?c.pts[0]:c.pts[c.pts.length-1];return p[0]+','+p[1]};
+    /* a closed chain (a loop, possibly through one junction) is a cycle of its own; it is never linked into another cycle */
+    const m=new Map();E.forEach(e=>{if(chains[e.i].closed)return;const k=pt(e,false);if(!m.has(k))m.set(k,[]);m.get(k).push(e)});const used=new Set();let d='';
+    for(const e0 of E){if(used.has(e0))continue;const cyc=[];let e=e0,g=0;const p0=pt(e0,false);while(e&&!used.has(e)&&g++<1e6){used.add(e);cyc.push(e);if(chains[e.i].closed)break;const pe=pt(e,true);if(pe===p0)break;const cand=(m.get(pe)||[]).filter(x=>!used.has(x));e=cand[0]||null}
+      let first=true;for(const ce of cyc){let S=fitted[ce.i];if(!S.length)continue;if(!ce.fw)S=S.slice().reverse().map(c=>[c[3],c[2],c[1],c[0],c[4]]);
+        for(const c of S){if(first){d+='M'+f2(c[0][0])+' '+f2(c[0][1]);first=false}if(c[4])d+='L'+f2(c[3][0])+' '+f2(c[3][1]);else d+='C'+f2(c[1][0])+' '+f2(c[1][1])+' '+f2(c[2][0])+' '+f2(c[2][1])+' '+f2(c[3][0])+' '+f2(c[3][1]);anchors++}}
+      if(!first){d+='Z';npaths++}}return d};
+  const white=L=>{if(opt.mode==='bw')return col[L]==='#ffffff';const m=/^#(..)(..)(..)$/.exec(col[L]);return m.slice(1).every(x=>parseInt(x,16)>=245)};
+  /* colours by area, biggest first (drawn at the back) */
+  const area=new Float64Array(K);for(let i=0;i<w*h;i++){const r=reg[i];if(r>=0)area[rl[r]]++}
+  const order=[...Array(K).keys()].filter(k=>area[k]>0).sort((a,b)=>area[b]-area[a]),rank=new Int32Array(K);order.forEach((k,i)=>{rank[k]=i});
+  const layers=new Map();
+  /* region adjacency from the chains */
+  const radj=Array.from({length:NR},()=>new Set()),byCol=Array.from({length:K},()=>[]);chains.forEach(c=>{if(c.L>=0&&c.R>=0){radj[c.L].add(c.R);radj[c.R].add(c.L)}});for(let r=0;r<NR;r++)byCol[rl[r]].push(r);
+  const mark=new Int32Array(NR).fill(-1);
+  order.forEach((L,i)=>{if(opt.ignoreWhite&&white(L))return;
+    /* Overlapping (Illustrator): a colour also runs under the neighbouring shapes stacked above it, so no hairline of the background can show between neighbours; each boundary is drawn by the shape on top. Abutting: exactly its own area */
+    for(const r of byCol[L]){mark[r]=i;if(opt.method!=='abut')radj[r].forEach(q=>{if(rank[rl[q]]>i&&!(opt.ignoreWhite&&white(rl[q])))mark[q]=i})}
+    const d=outline(r=>mark[r]===i);
+    if(d)layers.set(L,{c:col[L],d,a:area[L]})});
+  const out=[...layers.values()].sort((a,b)=>b.a-a.a).map(o=>({c:o.c,d:o.d}));
+  return{layers:out,anchors,paths:npaths,colors:out.length,ms:Date.now()-t0,w,h}}
+return{trace}};
+const IT_PRE={
+  'Default':{mode:'bw',threshold:128,paths:75,corners:75,noise:12,smooth:0,ignoreWhite:false,method:'overlap',res:1200},
+  'High Fidelity Photo':{mode:'color',colors:48,paths:92,corners:65,noise:4,smooth:12,method:'overlap',res:1800},
+  'Low Fidelity Photo':{mode:'color',colors:20,paths:55,corners:40,noise:20,smooth:45,method:'overlap',res:1000},
+  '3 Colors':{mode:'color',colors:3,paths:70,corners:60,noise:25,smooth:40,method:'overlap',res:1200},
+  '6 Colors':{mode:'color',colors:6,paths:72,corners:60,noise:16,smooth:35,method:'overlap',res:1200},
+  '16 Colors':{mode:'color',colors:16,paths:78,corners:60,noise:10,smooth:25,method:'overlap',res:1400},
+  'Shades of Gray':{mode:'gray',colors:12,paths:75,corners:55,noise:10,smooth:25,method:'overlap',res:1400},
+  'Black and White Logo':{mode:'bw',threshold:128,paths:88,corners:85,noise:8,smooth:0,ignoreWhite:false,method:'overlap',res:1600},
+  'Sketched Art':{mode:'bw',threshold:150,paths:62,corners:45,noise:30,smooth:20,ignoreWhite:true,method:'abut',res:1400},
+  'Silhouettes':{mode:'bw',threshold:225,paths:70,corners:60,noise:30,smooth:10,ignoreWhite:true,method:'abut',res:1200},
+  'Line Art':{mode:'bw',threshold:128,paths:80,corners:70,noise:10,smooth:0,ignoreWhite:true,method:'abut',res:1600},
+  'Technical Drawing':{mode:'bw',threshold:140,paths:95,corners:92,noise:4,smooth:0,ignoreWhite:true,method:'abut',res:2000}};
+const KEY='masar.itrace.v1';let O={preset:'6 Colors',...IT_PRE['6 Colors'],colors:6,threshold:128,ignoreWhite:false,lines:true,preview:false};try{Object.assign(O,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(_){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(O))}catch(_){}};
+/* worker (inline fallback when workers are not allowed) */
+let WK=null,jobN=0;const jobs=new Map();const IT=ENGINE();
+function worker(){if(WK!==null)return WK;try{const url=URL.createObjectURL(new Blob(['const ENGINE='+ENGINE.toString()+';const IT=ENGINE();onmessage=e=>{const m=e.data;try{postMessage({id:m.id,r:IT.trace(m.px,m.w,m.h,m.opt)})}catch(err){postMessage({id:m.id,err:String(err&&err.message||err)})}}'],{type:'text/javascript'}));
+  WK=new Worker(url);WK.onmessage=e=>{const j=jobs.get(e.data.id);if(!j)return;jobs.delete(e.data.id);e.data.err?j.no(new Error(e.data.err)):j.ok(e.data.r)};WK.onerror=()=>{WK=false}}catch(_){WK=false}return WK}
+function run(px,w,h,opt){const W=worker();if(!W)return new Promise((ok,no)=>{setTimeout(()=>{try{ok(IT.trace(px,w,h,opt))}catch(e){no(e)}},0)});const id=++jobN;return new Promise((ok,no)=>{jobs.set(id,{ok,no});W.postMessage({id,px,w,h,opt},[px.buffer])})}
+/* the selected image */
+const target=()=>{const L=[...sel].filter(o=>objs.includes(o));if(L.length!==1)return null;const o=L[0],im=o.g.querySelectorAll(':scope image,:scope > g > image');if(im.length!==1||o.g.querySelector('path,rect,ellipse,text,polygon'))return null;return{o,im:im[0]}};
+async function pixels(im,res){const href=im.getAttribute('href')||im.getAttributeNS('http://www.w3.org/1999/xlink','href');const I=new Image();I.crossOrigin='anonymous';await new Promise((ok,no)=>{I.onload=ok;I.onerror=()=>no(new Error('The image could not be read'));I.src=href});
+  const iw=I.naturalWidth,ih=I.naturalHeight,k=Math.min(4,res/Math.max(iw,ih))/* a small image is enlarged smoothly first (up to 4x): its soft edges then place every border between pixels, so small logos trace clean */,w=Math.max(1,Math.round(iw*k)),h=Math.max(1,Math.round(ih*k));const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(I,0,0,w,h);
+  return{px:x.getImageData(0,0,w,h).data,w,h,k}}
+/* pixel paths -> the image's place on the artboard (only absolute M L C Z, so every number pair maps) */
+const mapD=(d,sx,sy,x0,y0)=>d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g,(_,a,b)=>(Math.round((x0+a*sx)*100)/100)+' '+(Math.round((y0+b*sy)*100)/100));
+let PV=null,busy=0,last=null;/* PV: live preview {o (the image), g (temporary result)} */
+function clearPreview(){if(PV){PV.g.remove();PV.o.g.style.visibility='';PV=null}}
+async function compute(T){const res=O.res||1200,P=await pixels(T.im,res),opt={mode:O.mode,colors:O.colors,paths:O.paths,corners:O.corners,noise:O.noise,threshold:O.threshold,ignoreWhite:!!O.ignoreWhite,smooth:O.smooth,lines:O.lines!==false,method:O.method,thin:Math.max(1.4,1.15*P.k)};
+  const r=await run(new Uint8ClampedArray(P.px),P.w,P.h,opt);const a=n=>parseFloat(T.im.getAttribute(n))||0,sx=a('width')/P.w,sy=a('height')/P.h;
+  r.layers.forEach(l=>{l.d=mapD(l.d,sx,sy,a('x'),a('y'))});return r}
+function info(r,msg){const q=IEL&&IEL.querySelector('#itinf');if(q)q.textContent=msg||(r?('Paths: '+r.paths+'   Anchors: '+r.anchors+'   Colors: '+r.colors+'   ('+(r.ms/1000).toFixed(2)+' s)'):'')}
+async function preview(){if(!O.preview){clearPreview();return}const T=target();if(!T){clearPreview();info(null,'Select a placed image to trace');return}
+  const my=++busy;info(null,'Tracing…');let r;try{r=await compute(T)}catch(e){info(null,String(e.message||e));return}if(my!==busy)return;
+  clearPreview();const g=el('g',{'pointer-events':'none',transform:T.o.g.getAttribute('transform')||''});g.innerHTML=r.layers.map(l=>'<path fill="'+l.c+'" fill-rule="evenodd" d="'+l.d+'"/>').join('');T.o.g.after(g);T.o.g.style.visibility='hidden';PV={o:T.o,g};last=r;info(r)}
+/* Trace: the result replaces the image as a group of one path per colour (Illustrator: Object > Image Trace > Make and Expand) */
+async function make(){const T=target();if(!T){tb5Msg('Image Trace: select a placed image first');return}info(null,'Tracing…');let r;try{r=await compute(T)}catch(e){info(null,String(e.message||e));tb5Msg('Image Trace: '+(e.message||e));return}
+  clearPreview();if(!r.layers.length){info(null,'Nothing to trace with these settings');return}
+  const o=T.o,at=objs.indexOf(o),ly=o.ly,m={...o.m};const made=r.layers.map(l=>{const n=add('<path fill="'+l.c+'" fill-rule="evenodd" d="'+l.d+'"/>');n.m={...m};apply(n);n.ly=ly;return n});
+  objs=objs.filter(q=>!made.includes(q));o.g.remove();objs.splice(objs.indexOf(o),1,...made);layer.replaceChildren(...objs.map(q=>q.g));sel=new Set(made);dsSel=new Set();
+  if(made.length>1)groupSel();else{commit();draw()}info(r);tb5Msg('Image Trace: '+r.colors+' colours, '+r.paths+' paths, '+r.anchors+' anchors')}
+/* ---- panel ---- */
+let IEL=null;const esc2=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const row=(lab,html)=>'<div class="itr"><span>'+lab+'</span>'+html+'</div>',sl=(k,min,max,step,lab)=>row(lab,'<input type="range" data-k="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'"><input type="number" data-n="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'">');
+function build(el){IEL=el;el.innerHTML='<div class="itx">'+
+  row('Preset','<select data-k="preset">'+Object.keys(IT_PRE).map(n=>'<option>'+esc2(n)+'</option>').join('')+'<option value="Custom">Custom</option></select>')+
+  row('Mode','<select data-k="mode"><option value="color">Color</option><option value="gray">Grayscale</option><option value="bw">Black and White</option></select>')+
+  '<div data-show="color gray">'+sl('colors',2,64,1,'Colors')+'</div><div data-show="bw">'+sl('threshold',0,255,1,'Threshold')+'</div>'+
+  '<div class="ith">Advanced</div>'+sl('paths',0,100,1,'Paths')+sl('corners',0,100,1,'Corners')+sl('noise',1,200,1,'Noise (px)')+sl('smooth',0,100,1,'Smoothing')+
+  row('Method','<select data-k="method"><option value="overlap">Overlapping</option><option value="abut">Abutting</option></select>')+
+  row('Resolution','<select data-k="res"><option value="800">800 px</option><option value="1200">1200 px</option><option value="1600">1600 px</option><option value="1800">1800 px</option><option value="2400">2400 px</option></select>')+
+  '<label class="itc"><input type="checkbox" data-k="lines"> Snap Curves To Lines</label><label class="itc"><input type="checkbox" data-k="ignoreWhite"> Ignore White</label>'+
+  '<div class="itf"><label class="itc"><input type="checkbox" data-k="preview"> Preview</label><span style="flex:1"></span><button type="button" class="pb pri" data-a="trace">Trace</button></div><div id="itinf" class="itinf"></div></div>';
+  el.addEventListener('input',e=>{const t=e.target;const k=t.dataset.k||t.dataset.n;if(!k)return;if(t.type==='checkbox')O[k]=t.checked;else if(k==='preset'){O.preset=t.value;if(IT_PRE[t.value])Object.assign(O,IT_PRE[t.value])}else{O[k]=t.type==='range'||t.type==='number'?+t.value:(k==='res'?+t.value:t.value);if(k!=='preview')O.preset='Custom'}
+    save();sync();clearTimeout(build.t);build.t=setTimeout(preview,t.type==='range'?350:60)});
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&b.dataset.a==='trace')make()});sync()}
+function sync(){if(!IEL)return;IEL.querySelectorAll('[data-k]').forEach(i=>{const k=i.dataset.k,v=O[k];if(i.type==='checkbox')i.checked=!!v;else if(document.activeElement!==i)i.value=v==null?'':v});IEL.querySelectorAll('[data-n]').forEach(i=>{if(document.activeElement!==i)i.value=O[i.dataset.n]});
+  IEL.querySelectorAll('[data-show]').forEach(d=>{d.style.display=d.dataset.show.split(' ').includes(O.mode)?'':'none'});const ok=!!target();const b=IEL.querySelector('[data-a="trace"]');if(b)b.disabled=!ok;if(!ok&&!PV)info(null,'Select a placed image to trace')}
+{const st=document.createElement('style');st.textContent='#itraceP .itx{padding:8px 10px;font:12px "Segoe UI",Cairo,sans-serif;color:var(--ink);display:flex;flex-direction:column;gap:6px}#itraceP .itr{display:flex;align-items:center;gap:6px}#itraceP .itr>span{width:78px;flex:none;color:var(--ink2,var(--ink))}#itraceP .itr select{flex:1;min-width:0}#itraceP .itr input[type=range]{flex:1;min-width:0}#itraceP .itr input[type=number]{width:52px}#itraceP .ith{margin-top:4px;padding-top:6px;border-top:1px solid var(--sep,var(--line));color:var(--mute)}#itraceP .itc{display:flex;align-items:center;gap:6px}#itraceP .itf{display:flex;align-items:center;gap:6px;margin-top:4px;padding-top:6px;border-top:1px solid var(--sep,var(--line))}#itraceP .itf button{min-width:70px;height:24px}#itraceP .itinf{color:var(--mute);min-height:15px}';document.head.appendChild(st)}
+const P=TLAPI.regPanel({id:'itrace',title:'Image Trace',key:'',icon:'<rect x="3.5" y="4.5" width="17" height="15" rx="1"/><path d="M6 16c2-5 4-7 6-4s3 1 6-4" /><circle cx="8" cy="9" r="1.4"/>',dw:290,build,refresh:()=>sync()});
+window.imageTrace={make,preview,presets:IT_PRE,opts:()=>O,set:(o)=>{Object.assign(O,o);save();sync()},engine:IT,clearPreview};
+/* Object > Image Trace, and the Properties panel: an Image Trace button when an image is selected */
+{const _m=window.MENUS;const ob=_m&&_m.find(m=>m[0]==='Object');if(ob){const f=ob[1];ob[1]=()=>{const L=f();const i=L.findIndex(it=>it&&it.t==='Expand…');const it={t:'Image Trace',sub:()=>[{t:'Make',f:()=>{DK.open('itrace');make()},en:()=>!!target()},{t:'Make with Preset',sub:()=>Object.keys(IT_PRE).map(n=>({t:n,f:()=>{O.preset=n;Object.assign(O,IT_PRE[n]);save();sync();make()},en:()=>!!target()}))},{t:'Image Trace Panel',f:()=>DK.open('itrace')}]};if(i>=0)L.splice(i,0,it);else L.push(it);return L}}}
+{const pr=document.getElementById('prp');if(pr){const q=document.createElement('div');q.id='prIT';q.style.cssText='display:none;margin:6px 0';q.innerHTML='<div class="pt">Image</div><div class="pr" style="gap:6px"><select id="prITp" style="flex:1;min-width:0" title="Image Trace preset">'+Object.keys(IT_PRE).map(n=>'<option>'+esc2(n)+'</option>').join('')+'</select><button type="button" class="pb" id="prITb">Image Trace</button></div>';
+  const s=pr.querySelector('#prSel');if(s)s.insertBefore(q,s.querySelector('.pt:nth-of-type(2)')||s.firstChild.nextSibling);
+  q.querySelector('#prITb').addEventListener('click',()=>{const n=q.querySelector('#prITp').value;O.preset=n;Object.assign(O,IT_PRE[n]);save();sync();make()});
+  const _d=draw;draw=function(){const r=_d.apply(this,arguments);try{const on=!!target()&&tool!=='abt';q.style.display=on?'':'none';const p=q.querySelector('#prITp');if(document.activeElement!==p)p.value=IT_PRE[O.preset]?O.preset:'Default'}catch(_){}return r}}}
+/* leaving the selection or the tool ends a preview */
+{const _d=draw;draw=function(){const r=_d.apply(this,arguments);try{if(PV&&!sel.has(PV.o))clearPreview();if(IEL&&IEL.offsetParent)sync()}catch(_){}return r}}
+})();
+
 /*TOOLS-END*/
 })();
 </script>

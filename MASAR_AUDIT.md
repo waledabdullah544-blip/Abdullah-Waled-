@@ -833,3 +833,12 @@ The owner's photos came from an old demo file (gold selection points), so every 
 - **Checked and working on the current build:** Free Transform (all 4 modes), Slice and Slice Selection (numbered red slice, select and move), Mesh (add points, colour, drag), Perspective Selection (attach to a plane, move in perspective), plane keys 1–4.
 - **Not done:** Mesh lines bend when a point moves (they stay straight).
 - Tests: tests/b299.js (11 checks); tests/symbols.js updated for the ready-made symbols.
+
+## build 300 — Image Trace (تحويل أي صورة لفيكتور)
+- محرك Image Trace جديد كامل، بيشتغل في Web Worker (الواجهة مابتقفش) ومن غير أي خدمة خارجية أو موديل (تكلفة صفر).
+- المراحل: فلتر بيحافظ على الحواف ← تقليل ألوان k-means في Lab ← فلتر أغلبية للنقط العشوائية ← مناطق متصلة، ودمج الجزر الصغيرة والحواف الناعمة (anti-alias) والجزر القريبة في اللون (تدرّجات/نويز) ← حدود مشتركة بين كل منطقتين (مفيش فراغات) ← كشف الزوايا وتنعيم ← منحنيات بيزييه (Schneider) مع خطوط مستقيمة.
+- Overlapping زي Illustrator: كل لون بيمتد تحت الأشكال اللي فوقه بس (مش تحت كل الألوان) ← مفيش خطوط فاصلة ومفيش تكرار نقط. Abutting متاح.
+- إصلاحات: مثلثات غريبة كانت بتطلع (حلقة مقفولة كانت بتتوصل في حلقة تانية)، أركان الصورة كانت بتتدوّر، صور صغيرة بتتكبّر قبل التتبّع.
+- صورة اختبار 640×420: High Fidelity نزل من 7894 مسار / 132,865 نقطة إلى ~394 مسار / ~20,500 نقطة، والدقة اتحسّنت (متوسط خطأ 7.2 ← 6.6)، صفر فراغات.
+- 12 Preset زي Illustrator + بانل Window › Image Trace (Preview، Mode، Colors، Paths، Corners، Noise، Method…) + Object › Image Trace + زرار في Properties.
+- Tests: tests/itrace.js (7 checks).
