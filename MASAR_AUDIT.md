@@ -942,3 +942,38 @@ The owner's photos came from an old demo file (gold selection points), so every 
   - Object: Envelope Distort، Live Paint، Text Wrap، Perspective ▸ Attach، Flatten Transparency، Graph ▸ Design/Marker.
   - Type: Glyphs، Find Font.
   - Select: Same ▸ Font.
+
+## build 305 — النص جوه الأشكال، المسطرة، السكينة، وباقي الناقص
+**النص جوه الأشكال:**
+- جربت بالماوس: مضلع، شكل سداسي مدبب، مثلث، معيّن، بيضاوي، نجمة، مستطيل، مستطيل مدوّر، شكل بالـ Pen، وأشكال اتلفت/اتعكست/اتمطت/اتميلت، بالإنجليزي والعربي، وPlaceholder text.
+  - كله شغال: كل السطور جوه الشكل، والسطر الأول بيبدأ من فوق.
+- **الخطأ الحقيقي:** قارئ المسارات المشترك (`parseD`) كان بيفهم M L H V C Z بس. أي مسار فيه S / Q / T / A (الدواير والأقواس في ملفات SVG المستوردة) كان بيرجع null، فالشكل كله بيبقى غير مقروء: Type tool بيعمل نص عادي بدل نص جوه الشكل، ومفيش تعديل نقط.
+  - بقى بيحوّل S/Q/T/A (نسبي ومطلق) لمنحنيات cubic مضبوطة (الأقواس ربع ربع).
+  - المقارنة بالمتصفح: انحراف 0.000 والطول نفسه بالظبط.
+- **ملحوظة:** صورة الشكل السداسي بالسطر الواحد ماقدرتش أطلعها بالظبط؛ لو لسه بتحصل محتاج الخطوات أو الملف.
+- tests/areashapes.js: 9 فحوص.
+
+**المسطرة:**
+- 18 قايمة كانت تحت المسطرة (قوايم مجموعات الأدوات `fg-*` z5، و`#fly`…`#fly5`، والمجموعات المفصولة) والمسطرة z6.
+- بقت كلها فوق كل حاجة (z 95).
+- tests/rulerz.js: قبل الإصلاح 6 فشل، بعده صفر.
+
+**السكينة:**
+- القطع كان الضربة نفسها في شكل عشرات الخطوط المستقيمة القصيرة (25 قطعة).
+- بقت منحنيات Bézier ناعمة بنفس fitting بتاع القلم الرصاص: 7 و 5 منحنيات، صفر خطوط مستقيمة، والمساحة محفوظة.
+- tests/knife2.js.
+
+**اللي كان ناقص:**
+- **Effect** (حيّة، بتتعدل من Appearance، وبتتحفظ وبتتصدّر):
+  - Artistic ▸ Posterize
+  - Pixelate ▸ Mosaic
+  - Sharpen ▸ Unsharp Mask
+  - Stylize ▸ Emboss و Glowing Edges
+  - Texture ▸ Grain
+- **Object ▸ Envelope Distort:** Make with Warp (Warp حي على الشكل) / Release / Expand.
+- **Type:**
+  - Glyphs: بانل بـ 15 مجموعة (لاتيني، عربي + Presentation Forms، علامات، عملات، أسهم، رياضة، رموز). دبل كليك بيدخّل الحرف عند مؤشر الكتابة.
+  - Find Font… (بيغيّر الخط في كل المستند ويعيد ترتيب النص جوه الأشكال).
+- **Select ▸ Same:** Font Family / Font Family Style and Size.
+- tests/menus3.js: 13 فحص بالسلوك؛ كل تأثير بيتقاس على الرسمة نفسها.
+- **لسه ناقص:** 3D، Live Paint، Text Wrap، Pathfinder Effects، Perspective ▸ Attach، Flatten Transparency، Graph Design/Marker، Envelope ▸ Make with Mesh/Top Object.
