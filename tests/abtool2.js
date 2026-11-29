@@ -26,6 +26,6 @@ await pg.fill('#abx0','50');await pg.dispatchEvent('#abx0','change');await pg.wa
 await pg.click('#abpt');await pg.waitForTimeout(100);s=await st();ok('Portrait button',s.a[0][3]>s.a[0][2],s);
 const dc=await W(300,300);await M.dblclick(...dc);await pg.waitForTimeout(300);ok('double-click on an artboard opens Artboard Options',/Artboard Options/.test(await pg.evaluate(()=>(document.querySelector('.fxb')||{}).innerText||'')));await pg.keyboard.press('Escape');await pg.waitForTimeout(150);
 // look: no selection marks on the artwork, bar not collapsed
-const look=await pg.evaluate(()=>({gold:[...document.querySelectorAll('#selg rect')].filter(r=>r.getAttribute('fill')==='#F0C374').length,more:document.getElementById('ctlmore').style.display,bar:Math.round(document.getElementById('abbar').getBoundingClientRect().width),align:getComputedStyle(document.getElementById('albar')).display}));
+const look=await pg.evaluate(()=>({gold:[...document.querySelectorAll('#selg rect')].filter(r=>r.getAttribute('fill')==='#4F80FF'||r.hasAttribute('data-h')).length,more:document.getElementById('ctlmore').style.display,bar:Math.round(document.getElementById('abbar').getBoundingClientRect().width),align:getComputedStyle(document.getElementById('albar')).display}));
 ok('no selection handles on the artwork in the Artboard tool',look.gold===0,look);ok('the control bar is visible, not folded into »',look.more==='none'&&look.bar>600,look);
 console.log('errs',H.errs);console.log(bad?'FAILED '+bad:'ALL OK');await H.b.close()})();
