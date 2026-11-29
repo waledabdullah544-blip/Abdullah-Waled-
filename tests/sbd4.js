@@ -11,7 +11,7 @@ const check=(list)=>pg.evaluate(list=>{
   const srcs=objs.map(o=>({p:new Path2D(toD(o)),rule:o.g.querySelector('[fill-rule]')?'evenodd':'nonzero'})),fp=faces.map(f=>new Path2D(f.d)),cx=document.createElement('canvas').getContext('2d');
   let miss=0,extra=0,multi=0,tot=0;const sigs=new Map(),all=new Set();
   for(let x=60.37;x<420;x+=1.1)for(let y=40.41;y<330;y+=1.1){const sg=srcs.map(s=>cx.isPointInPath(s.p,x,y,s.rule)?1:0).join('');const inF=[];fp.forEach((p,i)=>{if(cx.isPointInPath(p,x,y,'evenodd'))inF.push(i)});
-    if(!sg.includes('1')){if(inF.length)extra++;continue}tot++;all.add(sg);if(!inF.length){miss++;continue}if(inF.length>1){multi++;continue}const m=sigs.get(inF[0])||new Map();m.set(sg,(m.get(sg)||0)+1);sigs.set(inF[0],m)}
+    if(!sg.includes('1')){if(inF.length)extra++;continue}tot++;all.add(sg);if(!inF.length){/* build 302: shapes closer than 0.03 snap together - a point right on an edge (within 0.05) is not a lost region */let nearE=false;for(let a=0;a<8&&!nearE;a++){const xx=x+0.05*Math.cos(a*Math.PI/4),yy=y+0.05*Math.sin(a*Math.PI/4);if(srcs.map(s=>cx.isPointInPath(s.p,xx,yy,s.rule)?1:0).join('')!==sg||fp.some(q=>cx.isPointInPath(q,xx,yy,'evenodd')))nearE=true}if(!nearE)miss++;continue}if(inF.length>1){multi++;continue}const m=sigs.get(inF[0])||new Map();m.set(sg,(m.get(sg)||0)+1);sigs.set(inF[0],m)}
   let mixed=0;sigs.forEach(m=>{const v=[...m.values()].sort((a,b)=>b-a);if(v.slice(1).reduce((a,b)=>a+b,0)>2)mixed++});
   return{faces:faces.length,sigs:all.size,tot,miss,extra,multi,mixed,ms}},list);
 const good=r=>r.miss<=r.tot*.003&&r.extra<=8&&r.multi<=r.tot*.003&&!r.mixed&&r.faces>=r.sigs;

@@ -51,7 +51,7 @@ const res6=await pg.evaluate(()=>{
   const made=op==='del'?null:objs.find(o=>!list.some(()=>false))&&null;
   let lost=0,shown=0,dbl=0,notOne=0;
   pts.forEach(([x,y,fi])=>{const g=GT(objs,x,y),c=g.reduce((a,b)=>a+b,0);const inHit=hitIx.has(fi);
-    if(op==='del'&&inHit){if(c)shown++;return}if(!c)lost++;if(c>1)dbl++});
+    if(op==='del'&&inHit){if(c)shown++;return}if(!c)lost++;/* build 302: overlaps that were not used stay as drawn (Illustrator); a region you used belongs to exactly one shape */if(c>1&&inHit)dbl++});
   out.push({name,op,n0,n1:objs.length,pts:pts.length,lost,deletedStillShown:shown,doubled:dbl})}
  return out});
 res6.forEach(r=>{const b=r.lost>r.pts*.004||r.deletedStillShown>r.pts*.004||r.doubled>r.pts*.004;ok('result is exact: '+r.name+' / '+r.op,!b,r)});

@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 301</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 302</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -2795,10 +2795,29 @@ function boolOp(op,A,B){
     if(K(cur)===k0&&seq.length>=2)loops.push(seq)}
   return boolBuild(loops)}
 /* build 293: closed loops rebuilt from the original bezier pieces. loops = [[{e,f}...]]: e = {r,a,b,sa,sb} is a piece of ring r (sa..sb along its segments), walked forward (f) or backward; minLen = shortest loop kept */
+/* build 302: a closed loop of nodes {x,y,i,o} -> the same outline with the tiny pieces joined back. An edge shared by two shapes comes back from the
+   arrangement in short runs (each run from the shape that drew that bit first): a smooth join next to a piece shorter than 2 units is removed when ONE
+   curve fits both pieces within 0.006 - so the result has the anchors of the original curve, not hundreds. Real corners and normal-length pieces are never touched. */
+function boolTidy(N){const P=(n)=>[n.x,n.y],seg=k=>{const a=N[k],b=N[(k+1)%N.length];return[P(a),a.o||P(a),b.i||P(b),P(b),!(a.o||b.i)]};
+  const bz=(c,t)=>{const u=1-t;return[u*u*u*c[0][0]+3*u*u*t*c[1][0]+3*u*t*t*c[2][0]+t*t*t*c[3][0],u*u*u*c[0][1]+3*u*u*t*c[1][1]+3*u*t*t*c[2][1]+t*t*t*c[3][1]]};
+  const clen=c=>{let L=0,p=c[0];for(let i=1;i<=12;i++){const q=bz(c,i/12);L+=Math.hypot(q[0]-p[0],q[1]-p[1]);p=q}return L};
+  const dir=(a,b)=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1]);return d<1e-9?null:[(b[0]-a[0])/d,(b[1]-a[1])/d]};
+  const tin=c=>dir(c[2][0]===c[3][0]&&c[2][1]===c[3][1]?c[1]:c[2],c[3])||dir(c[0],c[3]),tout=c=>dir(c[0],c[1][0]===c[0][0]&&c[1][1]===c[0][1]?c[2]:c[1])||dir(c[0],c[3]);
+  const dist=(p,c)=>{let m=1e9;for(let i=0;i<=48;i++){const q=bz(c,i/48);const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<m)m=d}return m};
+  let changed=true,guard=0;
+  while(changed&&N.length>3&&guard++<4){changed=false;
+    for(let k=0;k<N.length&&N.length>3;k++){const j=(k+1)%N.length;const A=seg(k),B=seg(j);const la=clen(A),lb=clen(B);if(Math.min(la,lb)>=2)continue;
+      const t1=tin(A),t2=tout(B);if(!t1||!t2||t1[0]*t2[0]+t1[1]*t2[1]<0.9995)continue;/* a corner stays */
+      let M;if(A[4]&&B[4])M=[A[0],A[0],B[3],B[3],true];else{const t=la/(la+lb);if(t<=1e-6||t>=1-1e-6)continue;const q1=[A[0][0]+(A[1][0]-A[0][0])/t,A[0][1]+(A[1][1]-A[0][1])/t],q2=[B[3][0]+(B[2][0]-B[3][0])/(1-t),B[3][1]+(B[2][1]-B[3][1])/(1-t)];M=[A[0],q1,q2,B[3],false]}
+      let e=0;for(let i=1;i<8&&e<=.006;i++){e=Math.max(e,dist(bz(A,i/8),M),dist(bz(B,i/8),M))}if(e>.006)continue;
+      /* node j goes: k now runs straight to the node after j */
+      const nk=N[k],nn=N[(j+1)%N.length];if(M[4]){nk.o=null;nn.i=null}else{nk.o=[r3(M[1][0]),r3(M[1][1])];nn.i=[r3(M[2][0]),r3(M[2][1])]}
+      N.splice(j,1);if(j<k)k--;k--;changed=true}}
+  return N}
 function boolBuild(loops,minLen){
   const outL=[];loops.forEach(seq=>{const runs=[];
     seq.forEach(({e,f})=>{const s0=f?e.sa:e.sb,s1=f?e.sb:e.sa,a=f?e.a:e.b,b=f?e.b:e.a,R=runs[runs.length-1];
-      if(R&&R.r===e.r&&R.f===f){const cnt=e.r.cnt;let d=s0-R.s1;if(Math.abs(d)<1e-6||Math.abs(Math.abs(d)-cnt)<1e-6){R.s1=s1+(R.s1-s0);R.b=b;return}}
+      if(R&&R.r===e.r&&R.f===f){const cnt=e.r.cnt;let d=f?s0-R.s1:R.s1-s0;if(Math.abs(Math.abs(d)-cnt)<1e-6)d=0;else if(d<-cnt/2)d+=cnt;else if(d>cnt/2)d-=cnt;/* build 302: a piece shorter than the snap distance that was dropped leaves a tiny gap on the same curve: still one run */if(d>-1e-6&&d<.05){R.s1=s1+(R.s1-s0);R.b=b;return}}
       runs.push({r:e.r,f,s0,s1,a,b})});
     if(runs.length>1){const F0=runs[0],L0=runs[runs.length-1];if(F0.r===L0.r&&F0.f===L0.f){const cnt=F0.r.cnt,d=F0.s0-L0.s1;if(Math.abs(d)<1e-6||Math.abs(Math.abs(d)-cnt)<1e-6){L0.s1=L0.s1+(F0.s1-F0.s0);L0.b=F0.b;runs.shift()}}}
     let N=[];runs.forEach(R=>{let s0=R.s0,s1=R.s1;let nodes;
@@ -2807,6 +2826,7 @@ function boolBuild(loops,minLen){
       nodes[0].x=r3(R.a[0]);nodes[0].y=r3(R.a[1]);const z1=nodes[nodes.length-1];z1.x=r3(R.b[0]);z1.y=r3(R.b[1]);
       if(N.length){const L=N[N.length-1];L.o=nodes[0].o;N.push(...nodes.slice(1))}else N=nodes});
     if(N.length>2){const Z=N.pop();N[0].i=Z.i}
+    if(N.length>3)N=boolTidy(N);
     if(N.length>=2&&pcLen(N.concat([N[0]]))>(minLen==null?1/z:minLen))outL.push(N)});
   /* result as a new flat shape (so ops can be chained) */
   const fake={rings:[],rule:'evenodd',loops:outL};
@@ -2822,30 +2842,36 @@ function boolInterior(F){const bx=boolBox(F),h=bx[3]-bx[1];let best=null,bw=-1;
   return best}
 /* an open stroke-only path as a cutter: its flattened pieces, kept open */
 function boolLine(o){const f=liveFake(o),rings=[];eps(f).forEach(pe=>(getSP(pe)||[]).forEach(sp=>{if(sp.pts.length<2||sp.closed)return;const S=spSegs(f,sp),pts=[];S.forEach((g,k)=>{const m=g.cv?segN(g.c,1.5):1;for(let j=0;j<m;j++){const q=bzP(g.c,j/m);pts.push([q[0],q[1],k+j/m])}});const e=S[S.length-1].c[3];pts.push([e[0],e[1],S.length]);if(pts.length>=2)rings.push({pts,S,cnt:S.length,open:true})}));return rings}
-function boolArrange(FL,CL,gap){
-  CL=CL||[];const TOL=1e-3,ed=[];
+function boolArrange(FL,CL,gap,snap){
+  /* snap (build 302): points / edges closer than this are one - two copies of the same curve flattened from different pieces (a shape and the piece cut from it by an earlier Shape Builder step) lie a few thousandths apart and used to cross each other dozens of times: slivers and hundreds of anchors */
+  CL=CL||[];const TOL=1e-3,SN=Math.max(TOL,snap||0),ed=[];
   FL.forEach((F,si)=>F.rings.forEach(r=>{const P=r.pts,n=P.length;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];ed.push({si,r,a,b,sa:a[2],sb:i===n-1?r.cnt:b[2],x:[]})}}));
   /* cutters (open lines) divide the regions they cross; the ends of a line that stop short of an edge by less than the gap length are joined to it (Gap Detection) */
   CL.forEach(r=>{const P=r.pts;for(let i=0;i<P.length-1;i++)ed.push({si:-1,cut:1,r,a:P[i],b:P[i+1],sa:P[i][2],sb:P[i+1][2],x:[]})});
   if(gap>TOL&&CL.length){const base=ed.slice();CL.forEach(r=>{[r.pts[0],r.pts[r.pts.length-1]].forEach(q=>{let bd=gap+1e-9,bp=null;
     for(const e of base){if(e.r===r&&(e.a===q||e.b===q))continue;const dx=e.b[0]-e.a[0],dy=e.b[1]-e.a[1],l2=dx*dx+dy*dy;if(l2<1e-18)continue;const t=Math.max(0,Math.min(1,((q[0]-e.a[0])*dx+(q[1]-e.a[1])*dy)/l2)),px=e.a[0]+t*dx,py=e.a[1]+t*dy,d=Math.hypot(q[0]-px,q[1]-py);if(d<bd){bd=d;bp=[px,py,0]}}
     if(bp&&bd>TOL){const br={pts:[[q[0],q[1],0],[bp[0],bp[1],1]],S:[{c:[[q[0],q[1]],[q[0],q[1]],[bp[0],bp[1]],[bp[0],bp[1]]],cv:false}],cnt:1,open:true};ed.push({si:-1,cut:1,r:br,a:br.pts[0],b:br.pts[1],sa:0,sb:1,x:[]})}})})}
-  ed.forEach((e,i)=>{e.id=i;e.bb=[Math.min(e.a[0],e.b[0])-TOL,Math.min(e.a[1],e.b[1])-TOL,Math.max(e.a[0],e.b[0])+TOL,Math.max(e.a[1],e.b[1])+TOL]});
+  ed.forEach((e,i)=>{e.id=i;e.bb=[Math.min(e.a[0],e.b[0])-SN,Math.min(e.a[1],e.b[1])-SN,Math.max(e.a[0],e.b[0])+SN,Math.max(e.a[1],e.b[1])+SN]});
   const ord=ed.slice().sort((p,q)=>p.bb[0]-q.bb[0]);
   /* t along a-b when q lies within TOL of the segment (not at its ends), else null */
-  const near=(q,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy;if(l2<1e-18)return null;const t=((q[0]-a[0])*dx+(q[1]-a[1])*dy)/l2;if(t<=1e-9||t>=1-1e-9)return null;return Math.hypot(q[0]-(a[0]+t*dx),q[1]-(a[1]+t*dy))<=TOL?t:null};
+  const near=(q,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy;if(l2<1e-18)return null;const t=((q[0]-a[0])*dx+(q[1]-a[1])*dy)/l2;if(t<=1e-9||t>=1-1e-9)return null;return Math.hypot(q[0]-(a[0]+t*dx),q[1]-(a[1]+t*dy))<=SN?t:null};
   for(let i=0;i<ord.length;i++){const e=ord[i];for(let j=i+1;j<ord.length;j++){const f=ord[j];if(f.bb[0]>e.bb[2])break;if(f.bb[3]<e.bb[1]||e.bb[3]<f.bb[1])continue;
     if(e.r===f.r){const n=e.r.pts.length,d=Math.abs(e.id-f.id);if(d===1||d===n-1)continue}
     const X=segX(e.a,e.b,f.a,f.b);
     if(X){const P=[X.p[0],X.p[1]];if(X.t>1e-9&&X.t<1-1e-9)e.x.push({t:X.t,P});if(X.u>1e-9&&X.u<1-1e-9)f.x.push({t:X.u,P})}
     for(const q of[f.a,f.b]){const t=near(q,e.a,e.b);if(t!=null)e.x.push({t,P:q})}
     for(const q of[e.a,e.b]){const t=near(q,f.a,f.b);if(t!=null)f.x.push({t,P:q})}}}
+  /* build 302: a crossing found between two copies of a shared edge is also put on every other edge within the snap distance (a third shape on the same edge), or that copy misses the node and leaves slivers */
+  if(SN>TOL){const CSZ=Math.max(SN*50,2),eg=new Map(),key=(x,y)=>x+','+y;ed.forEach(e=>{for(let gx=Math.floor(e.bb[0]/CSZ);gx<=Math.floor(e.bb[2]/CSZ);gx++)for(let gy=Math.floor(e.bb[1]/CSZ);gy<=Math.floor(e.bb[3]/CSZ);gy++){const k=key(gx,gy);if(!eg.has(k))eg.set(k,[]);eg.get(k).push(e)}});
+    const extra=[];ed.forEach(e=>e.x.forEach(x=>extra.push(x.P)));const seen=new Set();
+    extra.forEach(P=>{const k0=P[0].toFixed(4)+','+P[1].toFixed(4);if(seen.has(k0))return;seen.add(k0);const L=eg.get(key(Math.floor(P[0]/CSZ),Math.floor(P[1]/CSZ)));if(!L)return;
+      L.forEach(e=>{if(P[0]<e.bb[0]||P[0]>e.bb[2]||P[1]<e.bb[1]||P[1]>e.bb[3])return;const t=near(P,e.a,e.b);if(t==null)return;if(e.x.some(x=>Math.abs(x.P[0]-P[0])<1e-9&&Math.abs(x.P[1]-P[1])<1e-9))return;e.x.push({t,P})})})}
   const subs=[];ed.forEach(e=>{const xs=e.x.sort((p,q)=>p.t-q.t);let pa=e.a,ta=0;const pr=t=>e.sa+(e.sb-e.sa)*t;
     xs.forEach(x=>{if(x.t-ta<1e-9&&ta>0)return;subs.push({r:e.r,a:pa,b:x.P,sa:pr(ta),sb:pr(x.t),cut:e.cut});pa=x.P;ta=x.t});
     subs.push({r:e.r,a:pa,b:e.b,sa:pr(ta),sb:e.sb,cut:e.cut})});
   /* nodes: points closer than TOL are one node */
-  const nodes=[],grid=new Map(),CS=TOL*4;
-  const nid=q=>{const gx=Math.floor(q[0]/CS),gy=Math.floor(q[1]/CS);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const L=grid.get((gx+dx)+','+(gy+dy));if(L)for(const id of L){const n=nodes[id];if(Math.hypot(n[0]-q[0],n[1]-q[1])<=TOL)return id}}
+  const nodes=[],grid=new Map(),CS=SN*4;
+  const nid=q=>{const gx=Math.floor(q[0]/CS),gy=Math.floor(q[1]/CS);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const L=grid.get((gx+dx)+','+(gy+dy));if(L)for(const id of L){const n=nodes[id];if(Math.hypot(n[0]-q[0],n[1]-q[1])<=SN)return id}}
     const id=nodes.length;nodes.push([q[0],q[1]]);const k=gx+','+gy;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(id);return id};
   /* one graph edge per pair of nodes (the same piece coming from two shapes is one edge); two half-edges each: 2i = u->v along the ring, 2i+1 = v->u */
   const E=[],emap=new Map();
@@ -9871,6 +9897,8 @@ function geoElem(e){const a=n=>parseFloat(e.getAttribute(n))||0,t=e.tagName.toLo
   if(t==='polygon'||t==='polyline'){const v=(e.getAttribute('points')||'').trim().split(/[\s,]+/).map(Number).filter(n=>isFinite(n));if(v.length<4)return[];let d='M'+v[0]+' '+v[1];for(let k=2;k+1<v.length;k+=2)d+='L'+v[k]+' '+v[k+1];return geoPath(d+(t==='polygon'?'Z':''))}
   if(t==='line')return geoPath(`M${a('x1')} ${a('y1')}L${a('x2')} ${a('y2')}`);return[]}
 /* the whole object: {rings (closed, open filled pieces closed by their chord), opens (open pieces, for cutting lines), rule, cut (only open lines, no fill)} */
+/* Shape Builder flattening does not depend on the zoom: about one piece per unit (8..400 per curve), so every copy of a curve is within the snap distance of the others */
+const sbSegN=c=>{const len=Math.hypot(c[1][0]-c[0][0],c[1][1]-c[0][1])+Math.hypot(c[2][0]-c[1][0],c[2][1]-c[1][1])+Math.hypot(c[3][0]-c[2][0],c[3][1]-c[2][1]);return Math.max(8,Math.min(400,Math.ceil(len)))};
 function geoFlat(o){const wm=world.getCTM();if(!wm)return null;const inv=wm.inverse(),rings=[],opens=[];let rule='nonzero',anyFill=false,anyClosed=false,n=0;
   const X=o.g.querySelector(':scope > g[data-pxo]');
   o.g.querySelectorAll('path,rect,ellipse,circle,polygon,polyline,line').forEach(e=>{if(X&&X.contains(e))return;if(e.closest('defs,clipPath,mask,[data-clipmask]'))return;if(e.matches('[data-tpath],[data-bo],[data-sao],[data-apx],[data-tprev]'))return;
@@ -9878,7 +9906,7 @@ function geoFlat(o){const wm=world.getCTM();if(!wm)return null;const inv=wm.inve
     const subs=geoElem(e);if(!subs.length)return;n++;if(cs.fillRule==='evenodd')rule='evenodd';const filled=cs.fill!=='none'&&e.tagName!=='line';if(filled)anyFill=true;
     subs.forEach(sp=>{const S=sp.segs.map(c=>({c:[T(c[0]),T(c[1]),T(c[2]),T(c[3])],cv:!c[4]}));if(sp.closed)anyClosed=true;(sp.closed?rings:opens).push(S)})});
   if(!n)return null;
-  const flat=(S,close)=>{S=S.slice();if(close){const a=S[S.length-1].c[3],b=S[0].c[0];if(Math.hypot(a[0]-b[0],a[1]-b[1])>1e-9)S.push({c:[a,a,b,b],cv:false})}const pts=[];S.forEach((g,k)=>{const m=g.cv?segN(g.c,1.5):1;for(let j=0;j<m;j++){const q=bzP(g.c,j/m);pts.push([q[0],q[1],k+j/m])}});if(!close){const e=S[S.length-1].c[3];pts.push([e[0],e[1],S.length])}return{pts,S,cnt:S.length,open:!close}};
+  const flat=(S,close)=>{S=S.slice();if(close){const a=S[S.length-1].c[3],b=S[0].c[0];if(Math.hypot(a[0]-b[0],a[1]-b[1])>1e-9)S.push({c:[a,a,b,b],cv:false})}const pts=[];S.forEach((g,k)=>{const m=g.cv?sbSegN(g.c):1;for(let j=0;j<m;j++){const q=bzP(g.c,j/m);pts.push([q[0],q[1],k+j/m])}});if(!close){const e=S[S.length-1].c[3];pts.push([e[0],e[1],S.length])}return{pts,S,cnt:S.length,open:!close}};
   const cut=!anyClosed&&!anyFill;
   return{rule,cut,o,rings:cut?[]:rings.map(S=>flat(S,true)).concat(opens.map(S=>flat(S,true))).filter(r=>r.pts.length>=3),opens:cut?opens.map(S=>flat(S,false)).filter(r=>r.pts.length>=2):[]}}
 /* build 293: circle / polygon / polyline (imported SVG) were silently ignored: they become plain paths, same look */
@@ -9895,7 +9923,7 @@ function sbFaces(L){const FL=[],own=[],CL=[],cuts=[];
     if(G.cut){if(G.opens.length){CL.push(...G.opens);cuts.push(o)}continue}/* an open line without fill cuts the shapes it crosses; it is not a region and is never changed */
     const Fo={rings:G.rings,rule:G.rule,o};if(boolEmpty(Fo))continue;FL.push(Fo);own.push(o)}/* not the signed area: a figure-8 has lobes that cancel out */
   const gap=SB.gap?({small:2,medium:4,large:12}[SB.gapLen]||+SB.gapCustom||0):0;
-  const A=FL.length?boolArrange(FL,CL,gap):{faces:[],union:()=>({rings:[],loops:[],rule:'evenodd'}),parts:s=>[[...s]]};
+  const A=FL.length?boolArrange(FL,CL,gap,0.03):{faces:[],union:()=>({rings:[],loops:[],rule:'evenodd'}),parts:s=>[[...s]]};
   const faces=A.faces.map(f=>({id:f.id,ids:f.ids,F:f.F,sig:f.sig,src:own[f.sig[f.sig.length-1]],box:boolBox(f.F),pt:f.q,d:spD((f.F.loops||[]).map(N=>({pts:N,closed:true})))}));
   faces.union=A.union;faces.parts=A.parts;faces.own=own;faces.cuts=cuts;return faces}
 function sbCache(){const L=objs.filter(o=>sbSrc().includes(o)),key=L.map(o=>oid(o)).join()+'|'+hi+'|'+objs.length+'|'+SB.open+'|'+SB.gap+SB.gapLen+SB.gapCustom;if(SBC&&SBC.key===key)return SBC;const faces=L.length?sbFaces(L):[];SBC={key,L,own:faces.own||[],cuts:faces.cuts||[],faces};return SBC}
@@ -9906,10 +9934,14 @@ const sbShow=(faces,del)=>{peng.replaceChildren();if(!faces.length)return;sbPatt
 function sbStyleSrc(faces){return(faces[0]||{}).src}
 function sbApply(kind,faces){const C=sbCache(),hitS=new Set(faces),U=C.faces.union(faces),L=C.own,keep=[];let made=null;
   if(sbEmpty(U))return;
-  if(kind!=='del'){const ref=sbStyleSrc(faces),top=L[L.length-1];made=OP.clone(ref);boolApply(made,U,ref);if(SB.pick==='swatch'){const e=fillables(made)[0];if(e&&DEF.fill){e.setAttribute('fill',DEF.fill);e.removeAttribute('data-grad')}}objs.splice(objs.indexOf(top)+1,0,made)}
-  L.forEach((o,oi)=>{/* a shape that nothing happened to (no region of it was used, and it is on top wherever it overlaps) is left exactly as it was: a live rectangle stays live, nothing is rounded */
-    if(!C.faces.some(f=>f.sig.includes(oi)&&(hitS.has(f)||f.src!==o))){keep.push(o);return}
-    /* every region belongs to ONE object (the top one that covers it): an overlap that was not used is never doubled */const mine=C.faces.filter(f=>!hitS.has(f)&&f.src===o);if(!mine.length){sbDel(o);return}/* pieces that only meet across a cutting line stay separate shapes (the first keeps the original, the others are copies of it) */
+  /* build 302: only the shapes that cover a region you used change, and they only lose that region (Illustrator: the pieces follow the overlaps).
+     Every other overlap stays as it was drawn, so the next Shape Builder step still sees the same regions - the old way cut away every hidden part,
+     and a later Alt+click on an overlap deleted the whole shape on top */
+  const inv=new Set();faces.forEach(f=>f.sig.forEach(i=>inv.add(i)));
+  if(kind!=='del'){const ref=sbStyleSrc(faces),top=L[Math.max(...inv)]||L[L.length-1];made=OP.clone(ref);boolApply(made,U,ref);if(SB.pick==='swatch'){const e=fillables(made)[0];if(e&&DEF.fill){e.setAttribute('fill',DEF.fill);e.removeAttribute('data-grad')}}objs.splice(objs.indexOf(top)+1,0,made)}
+  L.forEach((o,oi)=>{if(!inv.has(oi)){keep.push(o);return}/* untouched: exactly as it was (a live rectangle stays live) */
+    const mine=C.faces.filter(f=>!hitS.has(f)&&f.sig.includes(oi));if(!mine.length){sbDel(o);return}
+    /* pieces that only meet across a cutting line stay separate shapes (the first keeps the original, the others are copies of it) */
     const P=C.faces.parts(mine).map(g=>C.faces.union(g)).filter(R=>!sbEmpty(R));if(!P.length){sbDel(o);return}
     const extra=P.slice(1).map(R=>{const c=OP.clone(o);boolApply(c,R,o);return c});boolApply(o,P[0],o);keep.push(o);extra.forEach(c=>{objs.splice(objs.indexOf(o)+1,0,c);keep.push(c)})});
   keep.push(...C.cuts.filter(c=>objs.includes(c)));
@@ -13328,15 +13360,19 @@ function worker(){if(WK!==null)return WK;try{const url=URL.createObjectURL(new B
 function run(px,w,h,opt){const W=worker();if(!W)return new Promise((ok,no)=>{setTimeout(()=>{try{ok(IT.trace(px,w,h,opt))}catch(e){no(e)}},0)});const id=++jobN;return new Promise((ok,no)=>{jobs.set(id,{ok,no});W.postMessage({id,px,w,h,opt},[px.buffer])})}
 /* the selected image */
 const target=()=>{const L=[...sel].filter(o=>objs.includes(o));if(L.length!==1)return null;const o=L[0],im=o.g.querySelectorAll(':scope image,:scope > g > image');if(im.length!==1||o.g.querySelector('path,rect,ellipse,text,polygon'))return null;return{o,im:im[0]}};
-/* AI Enhance (optional): a small or compressed image is first enlarged 4x by the Real-ESRGAN model already in Masar (BSD-3-Clause, runs in the browser, cached): clean edges, JPEG blocks gone, so the trace has real borders to follow. Only for small images: a large one has enough pixels and the model would just be slow. */
-const AI_MAX=512,AIC={href:'',img:null};
-async function aiEnhance(I,href){if(AIC.href===href&&AIC.img)return AIC.img;if(!window.RBUP)throw new Error('the AI engine is not available');
-  const c=document.createElement('canvas');c.width=I.naturalWidth;c.height=I.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(I,0,0);const blob=await new Promise(r=>c.toBlob(r,'image/png'));
-  const res=await RBUP.run(blob,{model:'general',scale:4,strength:1,lock:false},p=>{if(p.phase==='download')info(null,'AI Enhance: downloading the model '+p.mb.toFixed(0)+' MB (first time only)…');else if(p.phase==='tile')info(null,'AI Enhance… '+Math.round(p.i/p.n*100)+'%')});
-  const url=URL.createObjectURL(res.blob),E=new Image();await new Promise((ok,no)=>{E.onload=ok;E.onerror=()=>no(new Error('bad AI result'));E.src=url});AIC.href=href;AIC.img=E;return E}
+/* AI Enhance (optional): the image is cleaned and enlarged 4x by the Real-ESRGAN model already in Masar (BSD-3-Clause, runs in the browser, cached) before tracing:
+   clean edges, no JPEG blocks or noise. Any size (build 302: no limit): a large image is first brought to the trace resolution (at most 1600 px), so the model's
+   4x result is then reduced back to it - on a big photo the model works as a cleaner. One run per image and resolution (the preview and the sliders reuse it). */
+const AI_IN=1600,AIC={key:'',p:null};
+function aiEnhance(I,href,res){const iw=I.naturalWidth,ih=I.naturalHeight,s=Math.min(1,Math.min(AI_IN,res)/Math.max(iw,ih)),w=Math.max(1,Math.round(iw*s)),h=Math.max(1,Math.round(ih*s)),key=href.length+':'+href.slice(-80)+'|'+w+'x'+h;
+  if(AIC.key===key&&AIC.p)return AIC.p;if(!window.RBUP)return Promise.reject(new Error('the AI engine is not available'));
+  const p=(async()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.imageSmoothingQuality='high';x.drawImage(I,0,0,w,h);const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+    const res2=await RBUP.run(blob,{model:'general',scale:4,strength:1,lock:false},q=>{if(AIC.key!==key)return;if(q.phase==='download')info(null,'AI Enhance: downloading the model '+q.mb.toFixed(0)+' MB (first time only)…');else if(q.phase==='tile')info(null,'AI Enhance '+w+'×'+h+' → '+(w*4)+'×'+(h*4)+' … '+Math.round(q.i/q.n*100)+'%')});
+    const url=URL.createObjectURL(res2.blob),E=new Image();await new Promise((ok,no)=>{E.onload=ok;E.onerror=()=>no(new Error('bad AI result'));E.src=url});return E})();
+  AIC.key=key;AIC.p=p;p.catch(()=>{if(AIC.p===p){AIC.key='';AIC.p=null}});return p}
 async function pixels(im,res){const href=im.getAttribute('href')||im.getAttributeNS('http://www.w3.org/1999/xlink','href');const I=new Image();I.crossOrigin='anonymous';await new Promise((ok,no)=>{I.onload=ok;I.onerror=()=>no(new Error('The image could not be read'));I.src=href});
   const iw=I.naturalWidth,ih=I.naturalHeight;let S=I,sw=iw,sh=ih,note='';
-  if(O.ai){if(Math.max(iw,ih)>AI_MAX)note='AI Enhance skipped: the image is already large ('+iw+'×'+ih+')';else try{S=await aiEnhance(I,href);sw=S.naturalWidth;sh=S.naturalHeight}catch(e){note='AI Enhance unavailable ('+(e.message||e)+'): traced normally'}}
+  if(O.ai){try{S=await aiEnhance(I,href,res);sw=S.naturalWidth;sh=S.naturalHeight;note='AI Enhance: on'}catch(e){note='AI Enhance unavailable ('+(e.message||e)+'): traced normally'}}
   /* a small image is enlarged smoothly first (up to 4x): its soft edges then place every border between pixels, so small logos trace clean */
   const f=S===I?Math.min(4,res/Math.max(iw,ih)):Math.min(1,res/Math.max(sw,sh)),w=Math.max(1,Math.round(sw*f)),h=Math.max(1,Math.round(sh*f)),k=w/iw;const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(S,0,0,w,h);
   return{px:x.getImageData(0,0,w,h).data,w,h,k,note}}
@@ -13367,7 +13403,7 @@ function build(el){IEL=el;el.innerHTML='<div class="itx">'+
   '<div class="ith">Advanced</div>'+sl('paths',0,100,1,'Paths')+sl('corners',0,100,1,'Corners')+sl('noise',1,200,1,'Noise (px)')+sl('smooth',0,100,1,'Smoothing')+
   row('Method','<select data-k="method"><option value="overlap">Overlapping</option><option value="abut">Abutting</option></select>')+
   row('Resolution','<select data-k="res"><option value="800">800 px</option><option value="1200">1200 px</option><option value="1600">1600 px</option><option value="1800">1800 px</option><option value="2400">2400 px</option></select>')+
-  '<label class="itc"><input type="checkbox" data-k="lines"> Snap Curves To Lines</label><label class="itc"><input type="checkbox" data-k="ignoreWhite"> Ignore White</label><label class="itc" title="Enlarges a small or compressed image 4x with AI (Real-ESRGAN, runs in your browser, ~10 MB download the first time) before tracing: clean edges, no JPEG blocks. Images up to 512 px."><input type="checkbox" data-k="ai"> Enhance With AI (small images)</label>'+
+  '<label class="itc"><input type="checkbox" data-k="lines"> Snap Curves To Lines</label><label class="itc"><input type="checkbox" data-k="ignoreWhite"> Ignore White</label><label class="itc" title="Cleans and enlarges the image 4x with AI (Real-ESRGAN, runs in your browser, ~10 MB download the first time) before tracing: clean edges, no JPEG blocks or noise. Any image size; large images take longer (a graphics card is much faster)."><input type="checkbox" data-k="ai"> Enhance With AI</label>'+
   '<div class="itf"><label class="itc"><input type="checkbox" data-k="preview"> Preview</label><span style="flex:1"></span><button type="button" class="pb pri" data-a="trace">Trace</button></div><div id="itinf" class="itinf"></div></div>';
   el.addEventListener('input',e=>{const t=e.target;const k=t.dataset.k||t.dataset.n;if(!k)return;if(t.type==='checkbox')O[k]=t.checked;else if(k==='preset'){O.preset=t.value;if(IT_PRE[t.value])Object.assign(O,IT_PRE[t.value])}else{O[k]=t.type==='range'||t.type==='number'?+t.value:(k==='res'?+t.value:t.value);if(k!=='preview'&&k!=='ai')O.preset='Custom'}
     save();sync();clearTimeout(build.t);build.t=setTimeout(preview,t.type==='range'?350:60)});
