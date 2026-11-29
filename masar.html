@@ -7219,7 +7219,9 @@ DK.reg=(id,title,icon,el,o)=>{DK.P[id]={id,title,icon,el,home:{m:'R'},dw:300,...
 DK.isOpen=id=>{const p=DK.P[id];return !!p&&p.el.style.display!=='none'};
 DK.open=id=>{const p=DK.P[id];if(!p)return;if(!DK.isOpen(id))p.open();sync(id);const g=groupOf(id);if(g){if(g.c){g.c=false;body(g)}if(g.a!==id)activate(g,id);if(g.m!=='float'&&DK.dc[g.m]){flyOpen(id,true)}if(g.m==='float')g.el.style.zIndex=DK.z=Math.min(88,DK.z+1)}save()};
 DK.close=id=>{const p=DK.P[id];if(!p)return;if(DK.isOpen(id))p.close();sync(id)};
-DK.toggle=id=>{const g=groupOf(id);if(g&&g.m!=='float'&&DK.dc[g.m]&&DK.isOpen(id)){flyOpen(id,false);return}if(DK.isOpen(id))DK.close(id);else DK.open(id)};
+/* build 299: Window menu like Illustrator - a panel that is open but not visible (a tab behind another one, or a collapsed icon) comes to the front; only a panel you can see is closed */
+DK.seen=id=>{const p=DK.P[id];if(!p||!p.el||p.el.style.display==='none')return false;const r=p.el.getBoundingClientRect();return r.width>0&&r.height>0&&!!p.el.offsetParent};
+DK.toggle=id=>{const g=groupOf(id),vis=DK.seen(id);if(g&&g.m!=='float'&&DK.dc[g.m]&&DK.isOpen(id)){flyOpen(id,!vis);return}if(DK.isOpen(id)&&vis)DK.close(id);else DK.open(id)};
 DK.groupOf=groupOf;DK.all=all;
 function sync(id){const p=DK.P[id],g=groupOf(id),op=p.el.style.display!=='none';if(op&&!g)place(id);else if(!op&&g)rm(g,id)}
 /* ---- group DOM ---- */
@@ -8648,7 +8650,7 @@ if(!DK.restore())wsApply('Essentials');
     {t:'Guides',sub:()=>[{t:'Show Guides',k:'Ctrl+;',c:()=>GDVIS,f:gdToggleVis},{t:'Lock Guides',k:'Ctrl+Alt+;',c:()=>GDLOCK,f:gdToggleLock},{t:'Make Guides',k:'Ctrl+5',f:gdMake,en:S},{t:'Release Guides',k:'Ctrl+Alt+5',f:gdRelease,en:()=>GD.some(g=>GDSEL.has(g.id)&&g.t==='p'&&g.src)},{t:'Clear Guides',f:gdClear,en:()=>GD.length>0}]},
     {t:'Smart Guides',k:'Ctrl+U',c:()=>SGON,f:sgToggle},
     {t:'Show Grid',k:'Ctrl+"',c:()=>GRIDG.getAttribute('display')!=='none',f:gridToggle},{t:'Snap to Grid',k:'Ctrl+Shift+"',c:()=>SNAPG,f:()=>{SNAPG=!SNAPG}},{t:'Snap to Point',k:'Ctrl+Alt+"',c:()=>SNAPP,f:snapToggle},{t:'Snap to Pixel',c:()=>window.viewState('spx'),f:()=>window.viewToggle('spx')},sep,{t:'New View…',f:()=>window.viewNew()},{t:'Edit Views…',f:()=>window.viewEdit()},...(window.viewSavedItems&&window.viewSavedItems().length?[sep,...window.viewSavedItems()]:[])]],
-   ['Window',()=>{const PN=(t,id,k)=>({t,k,c:()=>DK.isOpen(id),f:()=>DK.toggle(id)});return[
+   ['Window',()=>{const PN=(t,id,k)=>({t,k,c:()=>DK.seen?DK.seen(id):DK.isOpen(id),f:()=>DK.toggle(id)});return[
     {t:'Workspace',sub:()=>wsMenu()},sep,
     {t:'Control',c:()=>!document.body.classList.contains('hide-ctrl'),f:()=>document.body.classList.toggle('hide-ctrl')},{t:'Tools',c:()=>!document.body.classList.contains('hide-tools'),f:()=>document.body.classList.toggle('hide-tools')},sep,
     ...[PN('Align','align','Shift+F7'),PN('Appearance','appearance','Shift+F6'),PN('Attributes','attributes','Ctrl+F11'),PN('Brushes','brushes','F5'),PN('Color','color','F6'),PN('Color Guide','colorguide','Shift+F3'),PN('Gradient','gradient','Ctrl+F9'),PN('Graphic Styles','gstyles','Shift+F5'),PN('Layers','layers','F7'),PN('Pathfinder','pathfinder','Shift+Ctrl+F9'),PN('Properties','props'),PN('Stroke','stroke','Ctrl+F10'),PN('Symbols','symbols','Shift+Ctrl+F11'),PN('Transform','transform','Shift+F8'),PN('Transparency','transparency','Shift+Ctrl+F10'),...(window.PANELX||[]).map(q=>PN(q.title,q.id,q.key))].sort((a,b)=>a.t.localeCompare(b.t)),
@@ -9912,7 +9914,7 @@ window.SBX={faces:L=>sbFaces(L),src:()=>sbSrc(),cache:()=>sbCache(),apply:(k,f)=
 const sbDel=o=>{o.g.remove();const i=objs.indexOf(o);if(i>=0)objs.splice(i,1);sel.delete(o)};
 let sbMode=null;const sbAlt=e=>{if(tool==='sbd')cv.classList.toggle('tl-sbd-minus',e.altKey)};
 addEventListener('keydown',sbAlt);addEventListener('keyup',sbAlt);
-addTool({id:'sbd',name:'Shape Builder Tool',key:'Shift+M',svg:'<circle cx="9" cy="10" r="5.5"/><circle cx="15" cy="14" r="5.5"/>',after:'ft',hint:'Shape Builder · drag across regions to merge them · click a region to separate it · Alt+click / Alt+drag: delete regions · Shift+drag: marquee',
+addTool({id:'sbd',name:'Shape Builder Tool',key:'Shift+M',svg:'<circle cx="8.5" cy="9" r="5.5"/><circle cx="14" cy="9" r="5.5"/><path d="M13 14.5l0 7.5 2-2 1.5 3 1.5-.7-1.5-3 2.8-.2z" fill="currentColor" stroke-width="1"/><path d="M20 14v4M18 16h4"/>',after:'ft',hint:'Shape Builder · drag across regions to merge them · click a region to separate it · Alt+click / Alt+drag: delete regions · Shift+drag: marquee',
   cursor:'<circle cx="8" cy="9" r="5"/><path d="M14 14h6M17 11v6"/>',dbl:()=>sbDialog(),
   enter:()=>{SBC=null},leave:()=>{SBC=null},
   card:{d:'Create complex shapes by merging, dividing and erasing simpler shapes',m:['Select the overlapping shapes first, then drag across the regions you want to merge','Click a region: it becomes a separate shape','Alt+click or Alt+drag: delete the regions','Shift+drag: a marquee merges the regions inside it','Double-click icon: Shape Builder Tool Options'],
@@ -10554,7 +10556,7 @@ addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||!e.altKey||e.code!=='
   const abNear=(vals,cands)=>{let best=null,T=6/z;vals.forEach(v=>cands.forEach(c=>{const d=c-v;if(Math.abs(d)<=T&&(best===null||Math.abs(d)<Math.abs(best.d)))best={d,c}}));return best};
   let D=null;
   const abLab=(x,y,t)=>{const s=1/z,g=el('g',{});g.append(el('rect',{x:x+10*s,y:y+10*s,width:(t.length*6.6+10)*s,height:18*s,fill:'#2b2b2b',rx:3*s}),el('text',{x:x+15*s,y:y+23*s,fill:'#fff','font-size':11*s,'font-family':'sans-serif'}));g.lastChild.textContent=t;return g};
-  addTool({id:'abt',name:'Artboard Tool',key:'Shift+O',svg:'<path d="M6 3v15h15"/><path d="M3 6h15v15"/>',after:'ey',
+  addTool({id:'abt',name:'Artboard Tool',key:'Shift+O',svg:'<rect x="6.5" y="6.5" width="11" height="11"/><path d="M6.5 2v3M2 6.5h3M17.5 22v-3M22 17.5h-3"/>',after:'ey',
     hint:'Artboard · drag on empty space: new artboard · click / drag an artboard: select and move it with its artwork · Shift+click: add to the selection · Ctrl+A: all · Alt+drag: copy · handles: resize · Delete: remove · double-click: Artboard Options · Enter: finish',
     cursor:'<path d="M6 3v15h15"/><path d="M3 6h15v15"/>',enter:()=>{abOver();abBar(true)},leave:()=>{peng.replaceChildren();abBar(false)},dbl:()=>abOptions(ABI),
     card:{d:'Creates and edits artboards: the separate pages of one document',m:['Drag on an empty area: a new artboard','Click an artboard to make it the active one; drag it to move it together with its artwork (the toggle in the control bar turns that off)','Alt+drag: a copy of the artboard and its artwork','Drag a handle to resize (Shift: proportional, Alt: from the centre)','Delete: remove the artboard · Enter / Esc: back to the previous tool','Double-click, or Enter in the control bar: Artboard Options · Window › Artboards lists them all'],
@@ -11178,6 +11180,7 @@ scan(document.body);
 (()=>{
 const SEL='.mdd:not(.msub),#pmMn,#fly,#fly2,#fly3,#fly4,#fly5,#dkFly';
 {const st=document.createElement('style');st.textContent='.mxh{display:flex;align-self:stretch;width:auto;box-sizing:border-box;justify-content:flex-end;align-items:center;min-height:18px;margin:-2px -2px 2px;padding:0 2px;pointer-events:auto}body .mxh button.mx{width:20px!important;height:16px!important;min-width:0!important;padding:0!important;margin:0!important;border:0;border-radius:3px;background:transparent;color:var(--mute,#aaa);font:12px/1 "Segoe UI",Arial,sans-serif!important;cursor:default;display:block!important;flex:none!important}body .mxh button.mx:hover:not(:disabled){background:var(--hover,#4a4a4a);color:var(--fg,#fff)}body .mxh button.mx:active{background:var(--press,#5a5a5a)}';document.head.appendChild(st)}
+{const q=document.createElement('style');q.textContent='body .mdd.mfit>.mi>button,body .mdd.mfit>.mhd{height:18px!important}body .mdd.mfit>hr{margin:2px 0!important}body .mdd.mcol2{column-count:2;column-gap:0;column-rule:1px solid var(--sep);width:max-content}body .mdd.mcol2>.mi,body .mdd.mcol2>hr,body .mdd.mcol2>.mhd{break-inside:avoid}';document.head.appendChild(q)}
 const WS=new WeakSet();
 function close(h){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));setTimeout(()=>{if(h.isConnected&&getComputedStyle(h).display!=='none'){h.style.display='none';h.classList.remove('on','open','show')}},0)}
 function ensure(h){if(h.firstElementChild&&h.firstElementChild.classList.contains('mxh'))return;if(!h.children.length)return;
@@ -11188,7 +11191,10 @@ function watch(h){if(WS.has(h))return;WS.add(h);new MutationObserver(()=>ensure(
 const CLS='#fly,#fly2,#fly3,#fly4,#fly5,.fgly,#dkFly,#pmMn,.mdd,.msub',CL=new WeakSet();
 function clampOn(h){if(CL.has(h))return;CL.add(h);let busy=false;const fix=()=>{if(busy||h.style.display==='none'||!h.isConnected)return;const r=h.getBoundingClientRect();if(!r.width||!r.height)return;busy=true;
     const t=parseFloat(h.style.top),l=parseFloat(h.style.left);let nt=isNaN(t)?r.top:t,nl=isNaN(l)?r.left:l;const mh=innerHeight-8;
-    if(r.height>mh){h.style.maxHeight=mh+'px';h.style.overflowY='auto'}
+    /* build 299: a menu taller than the window first gets compact rows, then two columns - every item stays visible, no scrolling (Window menu on a laptop) */
+    if(h.classList.contains('mdd')&&!h.classList.contains('msub')){const below=innerHeight-Math.max(4,isNaN(t)?r.top:t)-8,nb=h.querySelectorAll(':scope>.mi,:scope>.mhd').length,nh=h.querySelectorAll(':scope>hr').length,nat=nb*22+nh*9+12,fit=nat>below,two=fit&&(nb*18+nh*5+12)>below;
+      h.classList.toggle('mfit',fit);h.classList.toggle('mcol2',two)}
+    {const rr=h.getBoundingClientRect();if(rr.height>mh){h.style.maxHeight=mh+'px';h.style.overflowY='auto'}else if(h.style.maxHeight){h.style.maxHeight='';h.style.overflowY=''}}
     const r2=h.getBoundingClientRect();if(r2.bottom>innerHeight-4)nt=Math.max(4,nt-(r2.bottom-(innerHeight-4)));if(r2.right>innerWidth-4)nl=Math.max(4,nl-(r2.right-(innerWidth-4)));
     if(nt<4)nt=4;if(nl<0)nl=0;if(Math.abs(nt-(isNaN(t)?r.top:t))>.5)h.style.top=nt+'px';if(Math.abs(nl-(isNaN(l)?r.left:l))>.5)h.style.left=nl+'px';busy=false};
   new MutationObserver(()=>requestAnimationFrame(fix)).observe(h,{attributes:true,attributeFilter:['style','class']});fix()}
@@ -11688,11 +11694,19 @@ window.GSTY={list:()=>GS,apply:i=>applyTo([...sel],GS[i],i),capture};
 (()=>{
 const KEY='masar.symbols.v1';
 let SY=[];try{SY=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(_){SY=[]}
+/* build 299: a new document has a set of ready symbols (Illustrator ships some too), so the Symbol Sprayer sprays at once instead of asking for a symbol first */
+const SYDEF=[['Dot','<circle cx="20" cy="20" r="18" fill="#2f80ed"/>',[2,2,36,36]],
+  ['Star','<path d="M20 1l5.6 12.2 13.4 1.5-10 9.1 2.8 13.2L20 30.3 8.2 37l2.8-13.2-10-9.1 13.4-1.5z" fill="#f2b705"/>',[1,1,38,36]],
+  ['Leaf','<path d="M4 36C4 16 16 4 36 4c0 20-12 32-32 32z" fill="#3a9d5d"/><path d="M4 36L30 10" stroke="#256b3e" stroke-width="1.6" fill="none"/>',[4,4,32,32]],
+  ['Flower','<g fill="#e5579e"><circle cx="20" cy="9" r="8"/><circle cx="31" cy="17" r="8"/><circle cx="27" cy="30" r="8"/><circle cx="13" cy="30" r="8"/><circle cx="9" cy="17" r="8"/></g><circle cx="20" cy="20" r="6" fill="#ffd43b"/>',[1,1,38,37]],
+  ['Drop','<path d="M20 2C20 2 6 18 6 26a14 14 0 0 0 28 0C34 18 20 2 20 2z" fill="#4dabf7"/>',[6,2,28,38]],
+  ['Sparkle','<path d="M20 0c1.6 10 8.4 18.4 20 20-11.6 1.6-18.4 10-20 20-1.6-10-8.4-18.4-20-20C11.6 18.4 18.4 10 20 0z" fill="#9c6ade"/>',[0,0,40,40]]];
+if(!SY.length)SY=SYDEF.map((d,i)=>({id:'sd'+i,n:d[0],h:d[1],b:d[2]}));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(SY))}catch(_){}};
 const nid=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-let SEL=-1;
+let SEL=SY.length?0:-1;
 const P=document.createElement('div');P.id='syp';P.className='dkpn';P.style.display='none';document.body.appendChild(P);
-{const st=document.createElement('style');st.textContent='#syp{padding:8px;font:12px "Segoe UI",Cairo,sans-serif;color:var(--ink)}#syp .sg{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:6px;min-height:50px}#syp .si{width:44px;height:44px;padding:2px;border:1px solid var(--bdr);border-radius:3px;background:#fff;cursor:grab;touch-action:none}#syp .si.on{outline:2px solid #f0c374;outline-offset:1px}#syp .si svg{width:100%;height:100%;display:block;pointer-events:none}#syp .em{color:var(--mute);padding:6px 2px;line-height:1.5}#syp .sf{display:flex;gap:4px;justify-content:flex-end;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}#syp .sf button{height:24px;min-width:26px;border:0;background:none;color:var(--ink);border-radius:3px;cursor:default;font-size:13px}#syp .sf button:hover{background:#ffffff18}#syp .sf button:disabled{opacity:.35}';document.head.appendChild(st)}
+{const st=document.createElement('style');st.textContent='#syp{padding:8px;font:12px "Segoe UI",Cairo,sans-serif;color:var(--ink)}#syp .sg{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:6px;min-height:50px}#syp .si{width:44px;height:44px;padding:2px;border:1px solid var(--bdr);border-radius:3px;background:#fff;cursor:grab;touch-action:none}#syp .si.on{outline:2px solid #4F80FF;outline-offset:1px}#syp .si svg{width:100%;height:100%;display:block;pointer-events:none}#syp .em{color:var(--mute);padding:6px 2px;line-height:1.5}#syp .sf{display:flex;gap:4px;justify-content:flex-end;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}#syp .sf button{height:24px;min-width:26px;border:0;background:none;color:var(--ink);border-radius:3px;cursor:default;font-size:13px}#syp .sf button:hover{background:#ffffff18}#syp .sf button:disabled{opacity:.35}';document.head.appendChild(st)}
 const instOf=o=>{const c=o.g.firstElementChild;return o.g.children.length===1&&c&&c.getAttribute&&c.getAttribute('data-sym')?c.getAttribute('data-sym'):null};
 const thumb=s=>{const b=s.b,p=Math.max(b[2],b[3])*.06;return'<svg viewBox="'+(b[0]-p)+' '+(b[1]-p)+' '+(b[2]+2*p)+' '+(b[3]+2*p)+'" preserveAspectRatio="xMidYMid meet">'+s.h+'</svg>'};
 function render(){if(P.style.display==='none')return;
@@ -13088,6 +13102,15 @@ addEventListener('pointerdown',e=>{if(e.button===2&&ted_s&&cv.contains(e.target)
   [['Stroke','stroke'],['Opacity','transparency']].forEach(([w,id])=>{const lab=[...bar.querySelectorAll('label')].find(l=>l.firstChild&&l.firstChild.nodeType===3&&l.firstChild.nodeValue.trim()===w);if(!lab)return;
     const sp=document.createElement('span');sp.className='ctlk';sp.dataset.fly='1';sp.textContent=w;sp.title=w==='Stroke'?'Stroke panel':'Transparency panel';lab.firstChild.replaceWith(sp);
     sp.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(!(window.flyPanel&&flyPanel(id,sp)))DK.open(id)})})})();
+/* build 299: toolbar like Illustrator - Width sits after Scale, Graph after Symbol Sprayer (they had landed under the colour boxes);
+   on a short window the tool buttons get smaller (32 -> 22 px) until the whole toolbar fits, so Fill / Stroke, Color / Gradient / None, the drawing modes and the screen modes are always visible */
+(()=>{const nav=document.querySelector('nav');if(!nav)return;
+  const st=document.createElement('style');st.textContent='nav[data-tbh] #tbscroll button[data-t]{height:var(--tbh)!important}nav[data-tbh="20"] #tbscroll .sec,nav[data-tbh="22"] #tbscroll .sec,nav[data-tbh="25"] #tbscroll .sec{padding-top:1px!important;padding-bottom:1px!important;margin-top:0!important;margin-bottom:0!important}nav[data-tbh="20"] #tbscroll button[data-t] svg,nav[data-tbh="22"] #tbscroll button[data-t] svg{width:17px;height:17px}nav[data-tbh="20"] #mdsec button{height:24px!important}';document.head.appendChild(st);
+  const place=()=>{const mv=(t,a)=>{const b=nav.querySelector('#tbscroll button[data-t="'+t+'"]'),x=nav.querySelector('#tbscroll button[data-t="'+a+'"]');if(b&&x&&b!==x&&x.nextElementSibling!==b)x.after(b)};mv('wt','sl');mv('gr_col','syn')};
+  const fit=()=>{const sc=nav.querySelector('#tbscroll')||nav;nav.removeAttribute('data-tbh');nav.style.removeProperty('--tbh');
+    for(const h of [32,28,25,22,20]){if(h<32){nav.setAttribute('data-tbh',String(h));nav.style.setProperty('--tbh',h+'px')}if(sc.scrollHeight<=sc.clientHeight+1)break}};
+  const go=()=>{try{place();fit()}catch(_){}};setTimeout(go,0);setTimeout(go,400);addEventListener('resize',()=>requestAnimationFrame(fit));
+  new MutationObserver(()=>{clearTimeout(go.t);go.t=setTimeout(go,60)}).observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});})();
 /*TOOLS-END*/
 })();
 </script>
