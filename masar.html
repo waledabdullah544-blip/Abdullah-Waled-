@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 298</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 299</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -9959,8 +9959,23 @@ const bnMix=(a,b,t)=>a+(b-a)*t;
 function bnLerpSP(A,B,t){const out=[];for(let s=0;s<A.length;s++){const a=A[s],b=B[s];if(!b){out.push({closed:a.closed,pts:a.pts.map(bnCP)});continue}
     const pts=a.pts.map((p,k)=>{const q=b.pts[k],x=bnMix(p.x,q.x,t),y=bnMix(p.y,q.y,t),I=(p.i||q.i)?[bnMix((p.i||[p.x,p.y])[0],(q.i||[q.x,q.y])[0],t),bnMix((p.i||[p.x,p.y])[1],(q.i||[q.x,q.y])[1],t)]:null,O=(p.o||q.o)?[bnMix((p.o||[p.x,p.y])[0],(q.o||[q.x,q.y])[0],t),bnMix((p.o||[p.x,p.y])[1],(q.o||[q.x,q.y])[1],t)]:null;return{x,y,i:I,o:O}});
     out.push({closed:t<.5?a.closed:b.closed,pts})}return out}
+/* build 299: reverse a subpath (handles swap) */
+function bnRev(sp){sp.pts=sp.pts.slice().reverse().map(p=>({x:p.x,y:p.y,i:p.o,o:p.i}))}
+/* build 299: the two shapes are matched point to point before blending, so the steps morph instead of twisting:
+   closed shapes get twice as many anchors (splitting a curve keeps its exact shape: a square gains its edge middles, a circle its diagonals, so corners meet diagonals),
+   the same winding direction, and the start point that puts every anchor of one shape on the nearest anchor of the other once both are scaled to the same box */
+function bnAlign(a,b){const nb=b.pts.length;if(!a.pts.length||!nb)return;
+  const nrm=sp=>{const B=bnBox([sp]),w=Math.max(1e-9,B[2]-B[0]),h=Math.max(1e-9,B[3]-B[1]),cx=(B[0]+B[2])/2,cy=(B[1]+B[3])/2;return sp.pts.map(p=>[(p.x-cx)/w,(p.y-cy)/h])};
+  if(!a.closed||!b.closed){const A=nrm(a),Bn=nrm(b),d=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);if(d(A[0],Bn[nb-1])+d(A[A.length-1],Bn[0])<d(A[0],Bn[0])+d(A[A.length-1],Bn[nb-1]))bnRev(b);return}
+  const area=P=>{let s=0;for(let k=0;k<P.length;k++){const q=P[(k+1)%P.length];s+=P[k][0]*q[1]-q[0]*P[k][1]}return s};
+  const sa=area(bnSample([a])),sbv=area(bnSample([b]));if(sa*sbv<0)bnRev(b);
+  const A=nrm(a),Bn=nrm(b);let best=0,bc=1e18;for(let r=0;r<nb;r++){let c=0;for(let k=0;k<A.length&&c<bc;k++){const q=Bn[(k+r)%nb];c+=(A[k][0]-q[0])**2+(A[k][1]-q[1])**2}if(c<bc){bc=c;best=r}}
+  bnRotate(b,best)}
 function bnMatch(SA,SB,rotA,rotB){const A=bnClone(SA),B=bnClone(SB);const m=Math.min(A.length,B.length);const a=A.slice(0,m),b=B.slice(0,m);
-  for(let s=0;s<m;s++){if(s===0){bnRotate(a[0],rotA);bnRotate(b[0],rotB)}const n=Math.max(a[s].pts.length,b[s].pts.length);bnGrow(a[s],n);bnGrow(b[s],n)}return[a,b]}
+  for(let s=0;s<m;s++){const own=s===0&&(rotA!=null||rotB!=null);/* start points chosen by hand are kept */
+    if(own){bnRotate(a[0],rotA);bnRotate(b[0],rotB)}
+    let n=Math.max(a[s].pts.length,b[s].pts.length);if(!own&&a[s].closed&&b[s].closed)n=Math.min(96,Math.max(n,2*n));
+    bnGrow(a[s],n);bnGrow(b[s],n);if(!own)bnAlign(a[s],b[s])}return[a,b]}
 function bnSample(S){const out=[];S.forEach(sp=>{const P=sp.pts,n=P.length,cnt=sp.closed?n:n-1;for(let k=0;k<cnt;k++){const A=P[k],B=P[(k+1)%n],m=(A.o||B.i)?16:2;for(let j=0;j<m;j++)out.push(m>1?bez(A,B,j/m):[A.x,A.y])}if(n&&!sp.closed)out.push([P[n-1].x,P[n-1].y])});return out}
 function bnBox(S){const Q=bnSample(S);if(!Q.length)return[0,0,0,0];let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;Q.forEach(q=>{x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1])});return[x0,y0,x1,y1]}
 const bnCen=S=>{const b=bnBox(S);return[(b[0]+b[2])/2,(b[1]+b[3])/2]};
@@ -9991,6 +10006,9 @@ function bnStepEl(pa,pb,S,t){const src=t<.5?pa:pb,e=src.cloneNode(true);['id','d
   const wa=bnNum(pa.getAttribute('stroke-width'),1),wb=bnNum(pb.getAttribute('stroke-width'),1);if(pa.getAttribute('stroke')!=='none'&&pb.getAttribute('stroke')!=='none')e.setAttribute('stroke-width',+bnMix(wa,wb,t).toFixed(3));
   const oa=bnNum(pa.getAttribute('opacity'),1),ob=bnNum(pb.getAttribute('opacity'),1);if(oa!==ob)e.setAttribute('opacity',+bnMix(oa,ob,t).toFixed(4));
   ['fill-opacity','stroke-opacity'].forEach(at=>{const x=bnNum(pa.getAttribute(at),1),y=bnNum(pb.getAttribute(at),1);if(x!==y)e.setAttribute(at,+bnMix(x,y,t).toFixed(4))});
+  /* build 299: a stroke (or fill) that only one key has grows in / fades out instead of popping up halfway (Illustrator) */
+  {const sA=pa.getAttribute('stroke'),sB=pb.getAttribute('stroke'),nA=!sA||sA==='none',nB=!sB||sB==='none';if(nA!==nB){const w=nA?bnNum(pb.getAttribute('stroke-width'),1)*t:bnNum(pa.getAttribute('stroke-width'),1)*(1-t);e.setAttribute('stroke',nA?sB:sA);e.setAttribute('stroke-width',+w.toFixed(3))}
+   const fA=pa.getAttribute('fill'),fB=pb.getAttribute('fill'),gA=fA==='none',gB=fB==='none';if(gA!==gB&&!/^url/.test(gA?fB:fA)){e.setAttribute('fill',gA?fB:fA);e.setAttribute('fill-opacity',+(gA?t:1-t).toFixed(4))}}
   e.removeAttribute('transform');return e}
 function bnRender(ob){const g=ob.g,M=bnMeta(g);if(!M)return;const keys=bnKeys(g);g.querySelectorAll(':scope > g[data-bgen]').forEach(x=>x.remove());g.removeAttribute('transform');
   if(keys.length<2)return;const sp=bnSpineEl(g),sPath=sp&&bnPaths(sp)[0],spS=sPath?getSP(sPath):null,Pl=spS?bnPoly(spS):null;
