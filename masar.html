@@ -2897,6 +2897,14 @@ function boolArrange(FL,CL,gap,snap){
   const fof=h=>fo[cyc[h]];
   /* two cells with the same cover are one region: the line between them is only a crossing inside ONE shape (a compound path over itself) */
   const gp=FC.map((_,i)=>i),gf=i=>{while(gp[i]!==i){gp[i]=gp[gp[i]];i=gp[i]}return i};
+  /* build 303: slivers - a cell thinner than the snap width (left between two copies of one edge, or in the cusp where two curves touch) is not a region:
+     it joins the neighbour it shares the longest edge with, so no chain of tiny regions and no cluster of anchors is made there */
+  if(SN>TOL){const per=new Float64Array(FC.length),ar=new Float64Array(FC.length),sh=FC.map(()=>new Map());
+    for(let h=0;h<NH;h++){const l=fof(h);if(l<0)continue;const a=nodes[tail(h)],b=nodes[head(h)],L=Math.hypot(b[0]-a[0],b[1]-a[1]);per[l]+=L;const r=fof(h^1);if(r>=0&&r!==l)sh[l].set(r,(sh[l].get(r)||0)+L)}
+    FC.forEach((fc,i)=>{ar[i]=fc.cycles.reduce((t,c)=>t+c.area,0)});
+    const thin=i=>ar[i]<40&&2*ar[i]/Math.max(per[i],1e-9)<SN*2;
+    FC.forEach((fc,i)=>{if(!thin(i))return;let best=-1,bl=-1;sh[i].forEach((L,j)=>{if(!thin(j)&&L>bl){bl=L;best=j}});if(best<0)sh[i].forEach((L,j)=>{if(L>bl){bl=L;best=j}});if(best<0)return;
+      fc.sliver=1;fc.sig=FC[best].sig;fc.key=FC[best].key;gp[gf(i)]=gf(best)})}
   for(let h=0;h<NH;h+=2){const l=fof(h),r=fof(h+1);if(l>=0&&r>=0&&l!==r&&!E[h>>1].cut&&FC[l].key&&FC[l].key===FC[r].key)gp[gf(l)]=gf(r)}
   /* the outline of a set of cells: the half-edges with a chosen cell on the left and none on the right, chained */
   const union=set=>{const ids=new Set();[...set].forEach(f=>(f.ids||[f.id]).forEach(i=>ids.add(i)));const kept=[];for(let h=0;h<NH;h++){const l=fof(h),r=fof(h^1);if(l>=0&&ids.has(l)&&!(r>=0&&ids.has(r)))kept.push(h)}
@@ -2905,7 +2913,7 @@ function boolArrange(FL,CL,gap,snap){
       if(seq.length>=2)loops.push(seq)}
     return boolBuild(loops,1e-4)};
   const groups=new Map();FC.forEach((fc,i)=>{if(!fc.key)return;const g=gf(i);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(i)});
-  const faces=[];groups.forEach((ids,g)=>{const fc=FC[ids[0]],f={id:g,ids,sig:fc.sig},F=union([f]);if(!F.rings.length)return;f.F=F;f.q=boolInterior(F)||fc.q;faces.push(f)});
+  const faces=[];groups.forEach((ids,g)=>{const fc=FC[ids.find(i=>!FC[i].sliver)??ids[0]],f={id:g,ids,sig:fc.sig},F=union([f]);if(!F.rings.length)return;f.F=F;f.q=boolInterior(F)||fc.q;faces.push(f)});
   /* a chosen set of faces split by the cutting lines: faces that touch across a line stay apart */
   const hasCut=E.some(x=>x.cut);
   const parts=set=>{const L=[...set];if(!hasCut||L.length<2)return[L];const fid=new Map();L.forEach((f,i)=>(f.ids||[f.id]).forEach(c=>fid.set(c,i)));const q=L.map((_,i)=>i),fq=i=>{while(q[i]!==i){q[i]=q[q[i]];i=q[i]}return i};
