@@ -1725,7 +1725,11 @@ function erInput(){const a=st.pts[0],c=st.pts[st.pts.length-1];
   if(st.ea)return{mq:[Math.min(a[0],c[0]),Math.min(a[1],c[1]),Math.max(a[0],c[0]),Math.max(a[1],c[1])]};
   if(st.es){const dx=c[0]-a[0],dy=c[1]-a[1],an=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*(Math.PI/4),l=Math.hypot(dx,dy);return{raw:[a,[a[0]+Math.cos(an)*l,a[1]+Math.sin(an)*l]],straight:true}}
   return{raw:st.pts}}
-function erPrev(e){st.ea=e.altKey;st.es=e.shiftKey;const I=erInput();
+/* build 299: the eraser preview follows the pointer at once - it is drawn once per screen frame (not once per mouse event), and a round nib is shown as a round-capped
+   stroke of the nib size (the same look) instead of rebuilding the whole swept outline on every move, which grew slower the longer the stroke */
+function erPrev(e){st.ea=e.altKey;st.es=e.shiftKey;if(st.erRaf)return;const S0=st;st.erRaf=requestAnimationFrame(()=>{if(st!==S0)return;st.erRaf=0;erPrev0()})}
+function erPrev0(){const I=erInput();
+  if(!I.mq&&(ERO.round>=99||BB.size*z<3)){const P=I.raw;peng.replaceChildren(el('path',{d:'M'+P.map(q=>r3(q[0])+' '+r3(q[1])).join('L')+(P.length===1?'l0.001 0':''),fill:'none',stroke:'#7a7a7a','stroke-opacity':.5,'stroke-width':BB.size,'stroke-linejoin':'round','stroke-linecap':'round'}));return}
   if(I.mq){const[x0,y0,x1,y1]=I.mq;peng.replaceChildren(el('rect',{x:x0,y:y0,width:x1-x0,height:y1-y0,fill:'#7a7a7a','fill-opacity':.35,stroke:'#7a7a7a','stroke-width':1/z}));return}
   /* the preview is the real swept nib (size / angle / roundness from Eraser options), not a round-capped stroke */
   let SP=null;try{SP=eraseShape(I.raw,I.straight)}catch(_){}
@@ -11439,7 +11443,10 @@ function sideRegion(cut,F,box){/* the region on one side of the cut: the cut, th
 function finishKnife2(raw,straight,shift){
   let cut=raw.slice();
   if(straight){let a=raw[0],b=raw[raw.length-1];if(shift){const v=V2.sub(b,a),ang=Math.round(Math.atan2(v[1],v[0])/(Math.PI/4))*(Math.PI/4),l=V2.len(v);b=[a[0]+Math.cos(ang)*l,a[1]+Math.sin(ang)*l]}cut=[a,b]}
-  else cut=rdp(cut,.35/z);
+  else{/* build 299: the hand's tremor is smoothed out of the cut (a running mean over about 6 screen pixels of stroke length, ends kept) */
+    const R=cut,n=R.length,cum=[0];for(let i=1;i<n;i++)cum.push(cum[i-1]+Math.hypot(R[i][0]-R[i-1][0],R[i][1]-R[i-1][1]));const W=Math.max(6/z,2.2*cum[n-1]/Math.max(1,n-1));
+    if(n>4)cut=R.map((q,i)=>{if(i===0||i===n-1)return q;let sx=0,sy=0,sw=0;for(let j=i;j>=0&&cum[i]-cum[j]<=W;j--){const w=1-(cum[i]-cum[j])/W;sx+=R[j][0]*w;sy+=R[j][1]*w;sw+=w}for(let j=i+1;j<n&&cum[j]-cum[i]<=W;j++){const w=1-(cum[j]-cum[i])/W;sx+=R[j][0]*w;sy+=R[j][1]*w;sw+=w}return[sx/sw,sy/sw]});
+    cut=rdp(cut,.35/z)}
   if(cut.length<2)return;
   const xs=cut.map(q=>q[0]),ys=cut.map(q=>q[1]),bx=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
   const cand=(sel.size?[...sel]:objs).filter(o=>{const r=wbox(o);return r.x<=bx[2]&&r.x+r.w>=bx[0]&&r.y<=bx[3]&&r.y+r.h>=bx[1]&&objs.includes(o)&&!o.lk&&o.g.style.display!=='none'});
@@ -11448,11 +11455,11 @@ function finishKnife2(raw,straight,shift){
     if(isText(ob)||ob.g.childElementCount!==1)return;ensurePath(ob);const pe=ob.g.firstElementChild;if(!pe||pe.tagName!=='path'||pe.hasAttribute('data-erase'))return;
     const S=getSP(pe);if(!S||!S.length||S.some(sp=>!sp.closed))return;
     const F=boolFlat(ob);if(!F.rings.length)return;
-    /* both ends must be outside the shape (the knife has to go right across it) */
-    if(boolIn(cut[0],F)||boolIn(cut[cut.length-1],F))return;
     let hit=false;for(let i=0;i+1<cut.length&&!hit;i++)hit=segHits(cut[i],cut[i+1],F);if(!hit)return;
-    const reg=sideRegion(cut,F,boolBox(F));if(!reg)return;const B={rings:[ringFromPoly(reg)],rule:'nonzero'};
-    const parts=[...boolSplit(boolOp('inter',F,B)),...boolSplit(boolOp('diff',F,B))].filter(P=>!boolEmpty(P));if(parts.length<2)return;
+    /* build 299: the cut goes through the same planar arrangement as Shape Builder's cutting lines - every piece the knife fully separates is exact,
+       whatever the shape of the stroke (the old way closed one side of the cut with rays to a far frame and failed on some smooth strokes) */
+    const cutRing={pts:cut.map((q,i)=>[q[0],q[1],i]),S:cut.slice(0,-1).map((q,i)=>({c:[q,q,cut[i+1],cut[i+1]],cv:false})),cnt:cut.length-1,open:true};
+    const parts=boolArrange([F],[cutRing],0).faces.map(f=>f.F).filter(P=>!boolEmpty(P));if(parts.length<2)return;
     changed=true;const at=objs.indexOf(ob);
     parts.forEach((P,j)=>{const g=ob.g.cloneNode(true);const o2={g,bb:ob.bb,m:{sx:1,sy:1,tx:0,ty:0},ly:ob.ly};g.__o=o2;objs.splice(at+1+j,0,o2);layer.insertBefore(g,ob.g.nextSibling);boolApply(o2,P,ob);newSel.push(o2)});
     ob.g.remove();objs.splice(objs.indexOf(ob),1)}catch(e){console.warn('knife',e)}});
