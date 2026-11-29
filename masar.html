@@ -7262,7 +7262,7 @@ addEventListener('resize',()=>{if(FLY)flyPlace()});
 const all=()=>DK.d.L.concat(DK.d.R,DK.f),groupOf=id=>all().find(g=>g.t.includes(id)),dockEl=s=>s==='L'?dkL:dkR;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let saveT=0;
-function ser(a){return a.map(g=>({t:g.t,a:g.a,x:g.x,y:g.y,w:g.w,h:g.h,c:g.c}))}
+function ser(a){return a.map(g=>({t:g.t,a:g.a,x:g.x,y:g.y,w:g.w,h:g.h,c:g.c,k:g.stk||0,i:g.si||0}))}
 function save(){try{localStorage.setItem('masar-dock',JSON.stringify({d:{L:ser(DK.d.L),R:ser(DK.d.R)},f:ser(DK.f),dw:DK.dw,dc:DK.dc}))}catch(e){}}
 function chg(){save();dispatchEvent(new Event('resize'))}
 /* ---- registry ---- */
@@ -7289,8 +7289,25 @@ function clampG(g){g.x=clamp(Math.round(g.x),60-(g.w||300),innerWidth-60);g.y=cl
 function attach(g,m,idx){g.m=m;if(m==='float'){DK.f.push(g);document.body.appendChild(g.el);g.el.style.zIndex=DK.z=Math.min(88,DK.z+1)}
   else{const a=DK.d[m];if(idx==null||idx>a.length)idx=a.length;a.splice(idx,0,g);const host=dockEl(m).querySelector('.dkgs');host.insertBefore(g.el,host.children[idx]||null);g.el.style.zIndex=''}
   geom(g);strip(g);body(g)}
-function detach(g){if(FLY&&FLY.g===g){FLY=null;fly.style.display='none'}if(g.m==='float')DK.f=DK.f.filter(x=>x!==g);else DK.d[g.m]=DK.d[g.m].filter(x=>x!==g);g.el.remove()}
+function detach(g){if(FLY&&FLY.g===g){FLY=null;fly.style.display='none'}if(g.m==='float')DK.f=DK.f.filter(x=>x!==g);else DK.d[g.m]=DK.d[g.m].filter(x=>x!==g);g.el.remove();if(g.stk&&!(D&&D.G&&D.G.includes(g))){g.stk=0;g.si=0;requestAnimationFrame(stacksLayout)}}
 function activate(g,id){g.a=id;g.st.querySelectorAll('.tb').forEach(b=>b.classList.toggle('on',b.dataset.p===id));body(g);const p=DK.P[id];if(p.refresh)p.refresh();save()}
+/* ---- build 304: floating stacks (Illustrator): panels dropped on the top / bottom edge of a floating panel stack into one column that moves together by its grip bar ---- */
+DK.sn=DK.sn||0;const SG=new Map();
+const stackOf=k=>DK.f.filter(g=>g.stk===k).sort((a,b)=>a.si-b.si);
+function stacksLayout(){const ks=new Set(DK.f.filter(g=>g.stk).map(g=>g.stk));
+  /* a stack of one is a plain floating panel */ks.forEach(k=>{const L=stackOf(k);if(L.length<2){L.forEach(g=>{g.stk=0;g.si=0});ks.delete(k)}});
+  SG.forEach((el,k)=>{if(!ks.has(k)){el.remove();SG.delete(k)}});
+  ks.forEach(k=>{const L=stackOf(k),h0=L[0];let y=h0.y;L.forEach((g,i)=>{g.si=i;g.x=h0.x;g.w=h0.w;g.y=y;geom(g);y+=g.el.offsetHeight});
+    /* the whole stack stays on screen (moved up as far as the top of the work area allows: the grip stays reachable below the bars) */{const top=Math.round(main.getBoundingClientRect().top)+10;if(!D&&y>innerHeight-4&&h0.y>top){const dy=Math.min(y-(innerHeight-4),h0.y-top);L.forEach(g=>{g.y-=dy;geom(g)})}}
+    let gr=SG.get(k);if(!gr){gr=document.createElement('div');gr.className='dksg';gr.dataset.k=k;gr.title='Drag to move the panel stack · double-click: collapse all';gr.innerHTML='<span></span>';document.body.appendChild(gr);SG.set(k,gr)}
+    gr.style.left=h0.x+'px';gr.style.top=(h0.y-9)+'px';gr.style.width=(h0.w||300)+'px';gr.style.zIndex=Math.max(...L.map(g=>+g.el.style.zIndex||56))+1;
+    L.forEach(g=>{if(!g.__ro){g.__ro=new ResizeObserver(()=>{if(g.stk&&!D)requestAnimationFrame(stacksLayout)});g.__ro.observe(g.el)}})})}
+DK.stacksLayout=stacksLayout;
+function unstack(g){if(!g.stk)return;const k=g.stk;g.stk=0;g.si=0;const L=stackOf(k);if(L.length&&L[0]!==g){/* the rest keep their place */}stacksLayout()}
+function joinStack(T,G,after){/* G: the groups to put above / below T */let k=T.stk;if(!k){k=T.stk=++DK.sn;T.si=0}
+  const L=stackOf(k).filter(x=>!G.includes(x)),at=L.indexOf(T)+(after?1:0);G.forEach(g=>{g.stk=k});L.splice(at,0,...G);L.forEach((g,i)=>{g.si=i});
+  const h0=L[0];if(G.includes(h0)){h0.x=T.x;h0.y=T.y-(after?0:G.reduce((t,g)=>t+g.el.offsetHeight,0))}stacksLayout()}
+{const st=document.createElement('style');st.textContent='.dksg{position:fixed;height:9px;background:var(--bar,#2a2a2a);border:1px solid var(--line);border-bottom:0;border-radius:4px 4px 0 0;cursor:move;box-sizing:border-box;display:flex;align-items:center;justify-content:center}.dksg span{width:26px;height:3px;border-top:1px solid var(--mute,#888);border-bottom:1px solid var(--mute,#888);opacity:.7}.dksg:hover{background:var(--on,#3a3a3a)}#dkL>.dkhd,#dkR>.dkhd{cursor:move}.dkg.fl{transition:box-shadow .12s}.dkg.dkdrag{box-shadow:0 14px 40px rgba(0,0,0,.5);opacity:.94}';document.head.appendChild(st)}
 function place(id){const p=DK.P[id],h=p.home||{m:'R'};let g;
   if(h.m==='L'||h.m==='R'){g=newGroup([id],{h:h.h});attach(g,h.m,null)}
   else{const k=DK.f.length,w=h.w||p.dw||300;g=newGroup([id],{x:h.x!=null?h.x:Math.max(60,innerWidth-w-30-k*26),y:h.y!=null?h.y:96+k*26,w,h:h.h||p.dh||null});clampG(g);attach(g,'float')}
@@ -7309,18 +7326,26 @@ const sideAt=(cx,cy)=>{const nav=document.querySelector('nav'),nr=nav.getBoundin
   if(cx<nl+60)return'L';if(cx>nrr-60)return'R';return null};
 function idxAt(s,cy,g){const l=DK.d[s].filter(x=>x!==g);for(let i=0;i<l.length;i++){const r=l[i].el.getBoundingClientRect();if(cy<r.top+r.height/2)return i}return l.length}
 function clearHint(){zone.style.display='none';ind.style.display='none';document.querySelectorAll('.dkt.drop').forEach(e=>e.classList.remove('drop'))}
-function target(cx,cy,g){const els=document.elementsFromPoint(cx,cy),t=els.find(e=>e.classList&&e.classList.contains('dkt')&&e.parentElement!==g.el);
-  if(t&&t.parentElement.__g)return{k:'tab',g:t.parentElement.__g,el:t};
+function target(cx,cy,g){const mine=D&&D.G?D.G:[g],els=document.elementsFromPoint(cx,cy),t=els.find(e=>e.classList&&e.classList.contains('dkt')&&!mine.some(m=>m.el===e.parentElement));
+  if(t&&t.parentElement.__g&&mine.length===1)return{k:'tab',g:t.parentElement.__g,el:t};
+  /* the top / bottom edge of a floating panel: stack there */
+  for(const f of DK.f){if(mine.includes(f))continue;const r=f.el.getBoundingClientRect();if(cx<r.left||cx>r.right)continue;
+    if(cy>=r.bottom-10&&cy<=r.bottom+16){const L=f.stk?stackOf(f.stk):[f];const nx=L[L.indexOf(f)+1];if(!nx||mine.includes(nx)||cy<r.bottom+2)return{k:'stack',g:f,after:true,y:r.bottom,x:r.left,w:r.width}}
+    if(cy>=r.top-16&&cy<r.top){return{k:'stack',g:f,after:false,y:r.top,x:r.left,w:r.width}}}
   const s=sideAt(cx,cy);if(s)return{k:'dock',s,i:idxAt(s,cy,g)};return null}
 function hint(tg){clearHint();if(!tg)return;
   if(tg.k==='tab'){tg.el.classList.add('drop');return}
+  if(tg.k==='stack'){ind.style.cssText='display:block;left:'+tg.x+'px;width:'+tg.w+'px;top:'+(tg.y-2)+'px;height:4px';return}
   const mr=main.getBoundingClientRect(),dr=dockEl(tg.s).getBoundingClientRect(),w=DK.d[tg.s].length?dr.width:DK.dw[tg.s];
   zone.style.cssText='display:block;top:'+mr.top+'px;height:'+mr.height+'px;width:'+w+'px;'+(tg.s==='L'?'left:'+(DK.d.L.length?dr.left:(document.querySelector('nav').classList.contains('tbr')||document.querySelector('nav').classList.contains('float')?0:document.querySelector('nav').getBoundingClientRect().right))+'px':'left:'+(DK.d.R.length?dr.left:(document.querySelector('nav').classList.contains('tbr')&&!document.querySelector('nav').classList.contains('float')?document.querySelector('nav').getBoundingClientRect().left-w:innerWidth-w))+'px');
-  const l=DK.d[tg.s].filter(x=>x!==D.g);let y,x0=dr.left,w0=dr.width;
+  const l=DK.d[tg.s].filter(x=>!(D.G||[D.g]).includes(x));let y,x0=dr.left,w0=dr.width;
   if(l.length){y=tg.i<l.length?l[tg.i].el.getBoundingClientRect().top:l[l.length-1].el.getBoundingClientRect().bottom;ind.style.cssText='display:block;left:'+x0+'px;width:'+w0+'px;top:'+(y-1)+'px'}}
 document.addEventListener('pointerdown',e=>{if(e.button!==0)return;
   const rh=e.target.closest('.dkrh,.dkrc');if(rh){const g=rh.parentElement.__g,r=g.el.getBoundingClientRect();R={g,c:rh.classList.contains('dkrc'),sx:e.clientX,sy:e.clientY,w:r.width,h:r.height};e.preventDefault();return}
   const rz=e.target.closest('.dkrz');if(rz){const s=rz.parentElement.id==='dkL'?'L':'R';Z={s,sx:e.clientX,w:DK.dw[s]};e.preventDefault();return}
+  /* build 304: the grip of a floating stack moves the whole stack; the dock's own top strip pulls the whole column out (Illustrator) */
+  const sg=e.target.closest('.dksg');if(sg){const k=+sg.dataset.k;D={stk:k,G:stackOf(k),sx:e.clientX,sy:e.clientY,on:false};e.preventDefault();return}
+  const dh=e.target.closest('#dkL>.dkhd,#dkR>.dkhd');if(dh&&!e.target.closest('.dkcb')){const s=dh.parentElement.id==='dkL'?'L':'R';if(DK.d[s].length){D={dock:s,sx:e.clientX,sy:e.clientY,on:false};e.preventDefault()}return}
   const st=e.target.closest('.dkt');if(!st)return;const g=st.parentElement.__g;if(!g)return;
   const xb=e.target.closest('.x');if(xb){DK.close(xb.dataset.x);e.preventDefault();e.stopPropagation();return}
   if(e.target.closest('.mn')){window.dkPanelMenu&&window.dkPanelMenu(g,e.target.closest('.mn'));e.preventDefault();return}
@@ -7329,29 +7354,49 @@ document.addEventListener('pointerdown',e=>{if(e.button!==0)return;
   if(tb&&g.a!==tb.dataset.p)activate(g,tb.dataset.p);
   D={g,tab:tb?tb.dataset.p:null,sx:e.clientX,sy:e.clientY,on:false};e.preventDefault()},true);
 document.addEventListener('pointermove',e=>{
-  if(R){const g=R.g;if(R.c)g.w=Math.max(220,Math.round(R.w+e.clientX-R.sx));g.h=Math.max(60,Math.round(R.h+e.clientY-R.sy));geom(g);return}
+  if(R){const g=R.g;R0g=g;if(R.c)g.w=Math.max(220,Math.round(R.w+e.clientX-R.sx));g.h=Math.max(60,Math.round(R.h+e.clientY-R.sy));geom(g);if(g.stk){const h0=stackOf(g.stk)[0];h0.w=g.w;stacksLayout()}return}
   if(Z){const dx=e.clientX-Z.sx;DK.dw[Z.s]=clamp(Math.round(Z.w+(Z.s==='L'?dx:-dx)),180,640);layout();return}
   if(!D)return;
-  if(!D.on){if(Math.hypot(e.clientX-D.sx,e.clientY-D.sy)<4)return;D.on=true;let g=D.g;const r=g.el.getBoundingClientRect();
+  if(!D.on&&Math.hypot(e.clientX-D.sx,e.clientY-D.sy)<4)return;
+  /* one update per frame: the panel follows the pointer smoothly however fast it moves */
+  D.ev={x:e.clientX,y:e.clientY};if(D.raf)return;D.raf=requestAnimationFrame(()=>{if(!D){return}D.raf=0;dragStep(D.ev.x,D.ev.y)})},true);
+function dragStep(cx,cy){
+  if(!D.on&&(D.dock||D.stk)){D.on=true;
+    if(D.dock){const s=D.dock,L=DK.d[s].slice(),r0=dockEl(s).getBoundingClientRect(),k=++DK.sn,w=Math.round(r0.width);if(DK.dc[s]){flyClose();DK.dc[s]=false}
+      L.forEach((g,i)=>{g.h=g.h||null;detach(g);g.c=g.c;g.x=cx-60;g.y=cy+12;g.w=w;g.stk=k;g.si=i;attach(g,'float')});D.stk=k;D.G=stackOf(k);layout()}
+    const h0=D.G[0];stacksLayout();D.ox=D.sx-h0.x;D.oy=D.sy-h0.y;if(D.dock){D.ox=60;D.oy=-12}D.G.forEach(g=>{g.el.classList.add('dkdrag');g.el.style.zIndex=DK.z=Math.min(88,DK.z+1)})}
+  if(D.stk){const h0=D.G[0];h0.x=Math.round(cx-D.ox);h0.y=Math.round(cy-D.oy);stacksLayout();D.tg=target(cx,cy,h0);hint(D.tg);return}
+  if(!D.on){D.on=true;let g=D.g;const r=g.el.getBoundingClientRect();
     if(D.tab&&g.t.length>1){const id=D.tab;g.t=g.t.filter(x=>x!==id);if(g.a===id)g.a=g.t[0];strip(g);body(g);
       const ng=newGroup([id],{x:r.left,y:r.top,w:Math.round(r.width),h:g.h});attach(ng,'float');g=D.g=ng}
     else if(g.m!=='float'){detach(g);g.x=D.sx-60;g.y=D.sy-13;g.w=Math.round(r.width);attach(g,'float')}
+    else if(g.stk)unstack(g);
     const r2=g.el.getBoundingClientRect();D.ox=D.sx-r2.left;D.oy=D.sy-r2.top;g.el.classList.add('dkdrag')}
-  const g=D.g;g.x=Math.round(e.clientX-D.ox);g.y=Math.round(e.clientY-D.oy);g.el.style.left=g.x+'px';g.el.style.top=g.y+'px';D.tg=target(e.clientX,e.clientY,g);hint(D.tg)},true);
+  const g=D.g;g.x=Math.round(cx-D.ox);g.y=Math.round(cy-D.oy);g.el.style.left=g.x+'px';g.el.style.top=g.y+'px';D.tg=target(cx,cy,g);hint(D.tg)}
 function endDrag(e){
-  if(R){R=null;chg();return}if(Z){Z=null;chg();return}if(!D)return;const d=D;D=null;if(!d.on)return;
+  if(R){R=null;if(R0g&&R0g.stk)stacksLayout();chg();return}if(Z){Z=null;chg();return}if(!D)return;const d=D;D=null;if(d.raf)cancelAnimationFrame(d.raf);if(!d.on)return;
+  if(d.ev)dragStepFinal(d);
+  if(d.stk){const G=d.G,tg=d.tg;G.forEach(g=>g.el.classList.remove('dkdrag'));clearHint();
+    if(tg&&tg.k==='dock'){G.forEach((g,i)=>{detach(g);g.stk=0;g.si=0;attach(g,tg.s,tg.i+i)});if(DK.dc[tg.s])DK.dc[tg.s]=false}
+    else if(tg&&tg.k==='stack')joinStack(tg.g,G,tg.after);
+    else{const h0=G[0];clampG(h0);stacksLayout()}
+    stacksLayout();layout();chg();return}
   const g=d.g,tg=d.tg;g.el.classList.remove('dkdrag');clearHint();
+  if(tg&&tg.k==='stack'){joinStack(tg.g,[g],tg.after);layout();chg();return}
   if(tg&&tg.k==='tab'){const T=tg.g;g.t.forEach(id=>{if(!T.t.includes(id))T.t.push(id)});T.a=g.a;detach(g);strip(T);body(T);T.c=false;geom(T);const p=DK.P[T.a];if(p.refresh)p.refresh()}
   else if(tg&&tg.k==='dock'){detach(g);attach(g,tg.s,tg.i);if(DK.dc[tg.s]){DK.dc[tg.s]=false}}
   else{clampG(g);geom(g)}
   layout();chg()}
+function dragStepFinal(d){const keep=D;D=d;try{dragStep(d.ev.x,d.ev.y)}finally{D=keep}}
+let R0g=null;
 document.addEventListener('pointerup',endDrag,true);document.addEventListener('pointercancel',endDrag,true);
+document.addEventListener('dblclick',e=>{const sg=e.target.closest('.dksg');if(!sg)return;const L=stackOf(+sg.dataset.k),c=!L.every(g=>g.c);L.forEach(g=>{g.c=c;geom(g);body(g)});stacksLayout();save()});
 document.addEventListener('dblclick',e=>{const st=e.target.closest('.dkt');if(!st||e.target.closest('.x,.cl,.mn'))return;const g=st.parentElement.__g;if(!g)return;g.c=!g.c;geom(g);body(g);save();dispatchEvent(new Event('resize'))});
 /* dock header: collapse to icons / expand; icon click opens the dock on that panel */
 [dkL,dkR].forEach(d=>d.addEventListener('click',e=>{const s=d===dkL?'L':'R';
   if(e.target.closest('.dkcb')){flyClose();DK.dc[s]=!DK.dc[s];layout();chg();return}
   const i=e.target.closest('.dki');if(i&&DK.dc[s]&&flyOpen(i.dataset.p,false))return;if(i){DK.dc[s]=false;const g=groupOf(i.dataset.p);if(g){g.c=false;geom(g);activate(g,i.dataset.p)}layout();chg()}}));
-addEventListener('resize',()=>{DK.f.forEach(g=>{clampG(g);geom(g)})});
+addEventListener('resize',()=>{DK.f.forEach(g=>{if(!g.stk||g.si===0)clampG(g);geom(g)});stacksLayout()});
 /* ---- refresh of the visible panels (called from info() on every redraw) ---- */
 DK.refresh=()=>{all().forEach(g=>{if(g.c)return;const p=DK.P[g.a];if(p&&p.refresh)p.refresh()})};
 /* ---- toolbar: dropped at the left / right screen edge it docks there (drop zone shown while dragging) ---- */
@@ -7366,8 +7411,8 @@ DK.reset=()=>{Object.keys(DK.P).forEach(id=>{if(DK.isOpen(id))DK.P[id].close()})
   DK.dw={L:300,R:300};DK.dc={L:false,R:false};layout();try{localStorage.removeItem('masar-dock')}catch(e){}dispatchEvent(new Event('resize'))};
 DK.restore=(jj)=>{let j=jj||null;if(!j)try{j=JSON.parse(localStorage.getItem('masar-dock')||'null')}catch(e){}if(!j)return false;
   if(j.dw&&j.dw.L&&j.dw.R)DK.dw={L:clamp(+j.dw.L||300,180,640),R:clamp(+j.dw.R||300,180,640)};if(j.dc)DK.dc={L:!!j.dc.L,R:!!j.dc.R};
-  const mk=(r,m)=>{const t=(r.t||[]).filter(id=>DK.P[id]&&!groupOf(id));if(!t.length)return;const g=newGroup(t,{x:r.x||100,y:r.y||100,w:r.w||300,h:r.h,c:r.c});g.a=t.includes(r.a)?r.a:t[0];clampG(g);attach(g,m);t.forEach(id=>{if(!DK.isOpen(id))DK.P[id].open()})};
-  ['L','R'].forEach(s=>((j.d&&j.d[s])||[]).forEach(r=>mk(r,s)));(j.f||[]).forEach(r=>mk(r,'float'));layout();DK.refresh();return true};
+  const mk=(r,m)=>{const t=(r.t||[]).filter(id=>DK.P[id]&&!groupOf(id));if(!t.length)return;const g=newGroup(t,{x:r.x||100,y:r.y||100,w:r.w||300,h:r.h,c:r.c});g.a=t.includes(r.a)?r.a:t[0];if(m==='float'&&r.k){g.stk=r.k;g.si=r.i||0;DK.sn=Math.max(DK.sn||0,r.k)}clampG(g);attach(g,m);t.forEach(id=>{if(!DK.isOpen(id))DK.P[id].open()})};
+  ['L','R'].forEach(s=>((j.d&&j.d[s])||[]).forEach(r=>mk(r,s)));(j.f||[]).forEach(r=>mk(r,'float'));stacksLayout();layout();DK.refresh();return true};
 DK.save=save;
 DK.serialize=()=>({d:{L:ser(DK.d.L),R:ser(DK.d.R)},f:ser(DK.f),dw:DK.dw,dc:DK.dc});
 /* a panel of a docked / tabbed group pops out into its own floating group (used by the Tabs panel magnet) */
@@ -12536,8 +12581,8 @@ const RK='masar.recent.v1',MAXR=8,MAXB=1500000;
 const rget=()=>{try{const a=JSON.parse(localStorage.getItem(RK)||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}};
 const rset=a=>{for(;;){try{localStorage.setItem(RK,JSON.stringify(a));return}catch(_){if(!a.length)return;a=a.slice(0,-1)}}};
 window.recentAdd=(name,text)=>{if(!text||text.length>MAXB)return;let a=rget().filter(r=>r.n!==name);a.unshift({n:name,t:Date.now(),s:text.length,d:text});rset(a.slice(0,MAXR));if(H.classList.contains('on'))render()};
-window.recentList=()=>rget().map(r=>({n:r.n,t:r.t,s:r.s}));
-const openRecent=i=>{const r=rget()[i];if(!r)return;let D=null;if(!/^\s*</.test(r.d)){try{D=JSON.parse(r.d)}catch(_){}}
+window.recentList=()=>rget().map(r=>({n:r.n,t:r.t,s:r.s}));window.recentClear=()=>{rset([]);if(H.classList.contains('on'))render()};
+window.recentOpen=i=>openRecent(i);const openRecent=i=>{const r=rget()[i];if(!r)return;let D=null;if(!/^\s*</.test(r.d)){try{D=JSON.parse(r.d)}catch(_){}}
   const go=()=>{if(D&&D.masar&&Array.isArray(D.objs)){fileLoadMasar(D);tb5Msg('Opened '+r.n)}else{const q=fileImportSVG(r.d);tb5Msg(q&&q.n?'Opened '+r.n:'Could not open '+r.n)}const a=rget();const k=a.findIndex(x=>x.n===r.n);if(k>=0){const[x]=a.splice(k,1);x.t=Date.now();a.unshift(x);rset(a)}};
   close();if(window.docDirty())dkModal('Open','Do you want to save changes to '+(window.DOCNAME||'Untitled-1')+' before opening '+r.n.replace(/</g,'&lt;')+'?',[{t:'Cancel',c:1},{t:"Don't Save",f:go},{t:'Save',p:1,f:()=>{fileSave();go()}}]);else go()};
 /* ---- the screen (Illustrator Home): back + logo · New file / Open · Home, Learn · MASAR AI: Generation history · FILES: Your files, Shared with you, Projects, Templates, Deleted · Masar Cloud ---- */
@@ -13596,6 +13641,173 @@ window.imageTrace={make,preview,presets:IT_PRE,opts:()=>O,set:(o)=>{Object.assig
   const _d=draw;draw=function(){const r=_d.apply(this,arguments);try{const on=!!target()&&tool!=='abt';q.style.display=on?'':'none';const p=q.querySelector('#prITp');if(document.activeElement!==p)p.value=IT_PRE[O.preset]?O.preset:'Default'}catch(_){}return r}}}
 /* leaving the selection or the tool ends a preview */
 {const _d=draw;draw=function(){const r=_d.apply(this,arguments);try{if(PV&&!sel.has(PV.o))clearPreview();if(IEL&&IEL.offsetParent)sync()}catch(_){}return r}}
+})();
+
+/* ======================= build 304: the rest of the menus (Illustrator) — File: Open Recent, Revert, Export ▸ (for Screens / As… / Selection…), File Info…;
+   Object: Lock / Hide ▸ All Artwork Above / Other Layers, Crop Image, Rasterize…, Create Object Mosaic…, Shape ▸ Convert / Expand, Repeat ▸ Radial / Grid / Mirror / Options / Release / Expand,
+   Clipping Mask ▸ Edit Contents; Edit: Paste on All Artboards, Edit Colors ▸ Invert / Grayscale / Saturate / Adjust Color Balance / Blend Front to Back, Horizontally, Vertically ======================= */
+(()=>{
+const S=()=>[...sel].filter(o=>objs.includes(o));
+const msg=t=>{if(typeof tb5Msg==='function')tb5Msg(t)};
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const AB=i=>ARTS[i==null?ABI:i]||ARTS[ABI];
+/* ---------- rendering helpers ---------- */
+function svgFor(L,box,ai){/* the artwork of L (or everything) inside box, as an SVG string */
+  const hide=L?objs.filter(o=>!L.includes(o)&&o.g.style.display!=='none'):[];hide.forEach(o=>{o.g.style.display='none'});let s;try{s=fileSVGString(ai)}finally{hide.forEach(o=>{o.g.style.display=''})}
+  if(box)s=s.replace(/<svg ([^>]*?)width="[^"]*" height="[^"]*" viewBox="[^"]*"/,(m,a)=>'<svg '+a+'width="'+box.w+'" height="'+box.h+'" viewBox="'+box.x+' '+box.y+' '+box.w+' '+box.h+'"');return s}
+function raster(svg,w,h,scale,type,bg,q){return new Promise((ok,no)=>{const img=new Image(),u=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+  img.onload=()=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const x=c.getContext('2d');if(bg||type!=='image/png'&&type!=='image/webp'){x.fillStyle=bg||'#ffffff';x.fillRect(0,0,c.width,c.height)}
+    x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok({blob:b,c}):no(new Error('export failed')),type,q)};img.onerror=()=>{URL.revokeObjectURL(u);no(new Error('the artwork could not be drawn'))};img.src=u})}
+/* a small PDF writer: one page per artboard, the page is the artboard in points, the artwork placed as a high-resolution JPEG (no library, no cost) */
+function pdfOf(pages){const enc=new TextEncoder(),parts=[],offs=[];let len=0;const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};const obj=(n,body)=>{offs[n]=len;put(n+' 0 obj\n');body();put('\nendobj\n')};
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');const N=pages.length,kids=[];for(let i=0;i<N;i++)kids.push((3+i*3)+' 0 R');
+  obj(1,()=>put('<< /Type /Catalog /Pages 2 0 R >>'));obj(2,()=>put('<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+N+' >>'));
+  pages.forEach((p,i)=>{const P=3+i*3,C=P+1,I=P+2,cs='q '+p.w+' 0 0 '+p.h+' 0 0 cm /Im0 Do Q';
+    obj(P,()=>put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+p.w+' '+p.h+'] /Resources << /XObject << /Im0 '+I+' 0 R >> >> /Contents '+C+' 0 R >>'));
+    obj(C,()=>{put('<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream')});
+    obj(I,()=>{put('<< /Type /XObject /Subtype /Image /Width '+p.iw+' /Height '+p.ih+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+p.jpg.length+' >>\nstream\n');put(p.jpg);put('\nendstream')})});
+  const xref=len,n=3+N*3;let x='xref\n0 '+n+'\n0000000000 65535 f \n';for(let i=1;i<n;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';put(x+'trailer\n<< /Size '+n+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+  return new Blob(parts,{type:'application/pdf'})}
+const base=()=>((window.DOCNAME||'masar-artwork')+'').replace(/\.[a-z]+$/i,'').replace(/[\\/:*?"<>|]+/g,'_')||'masar-artwork';
+/* ---------- File ▸ Export ▸ Export As… ---------- */
+async function exportAs(o){const F=o.fmt,mime={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[F],scale=o.ppi/72,idx=o.range==='all'?ARTS.map((_,i)=>i):[ABI],nm=base();
+  if(F==='pdf'){const pages=[];for(const i of idx){const A=AB(i),r=await raster(svgFor(null,null,i),A.w,A.h,scale,'image/jpeg','#ffffff',.92);pages.push({w:A.w,h:A.h,iw:r.c.width,ih:r.c.height,jpg:new Uint8Array(await r.blob.arrayBuffer())})}
+    fileDownload(pdfOf(pages),nm+'.pdf');msg('Exported '+nm+'.pdf ('+pages.length+' page'+(pages.length>1?'s':'')+', '+o.ppi+' ppi)');return}
+  for(const i of idx){const A=AB(i),suf=idx.length>1?'-'+(A.n||('Artboard '+(i+1))).replace(/\s+/g,'-'):'';
+    if(F==='svg'){fileDownload(new Blob([svgFor(null,null,i)],{type:'image/svg+xml'}),nm+suf+'.svg');continue}
+    const r=await raster(svgFor(null,null,i),A.w,A.h,scale,mime,o.bg==='white'?'#ffffff':null,o.q/100);fileDownload(r.blob,nm+suf+'.'+F)}
+  msg('Exported '+idx.length+' artboard'+(idx.length>1?'s':'')+' as '+F.toUpperCase()+(F==='svg'?'':' at '+o.ppi+' ppi'))}
+const XK='masar.exportas.v1';let XO={fmt:'png',range:'cur',ppi:144,bg:'transparent',q:90};try{Object.assign(XO,JSON.parse(localStorage.getItem(XK)||'{}'))}catch(_){}
+function exportAsDlg(selOnly){const L=S();if(selOnly&&!L.length){msg('Export Selection: select the artwork first');return}
+  const opt=(k,v,t)=>'<option value="'+v+'"'+(String(XO[k])===String(v)?' selected':'')+'>'+t+'</option>';
+  const body='<label>Format<select data-k="fmt">'+opt('fmt','png','PNG')+opt('fmt','jpg','JPEG')+opt('fmt','webp','WebP')+opt('fmt','svg','SVG')+(selOnly?'':opt('fmt','pdf','PDF (each artboard a page, high-resolution image)'))+'</select></label>'+
+    (selOnly?'':'<label>Artboards<select data-k="range">'+opt('range','cur','Current artboard')+opt('range','all','All artboards ('+ARTS.length+')')+'</select></label>')+
+    '<label>Resolution<select data-k="ppi">'+opt('ppi',72,'Screen (72 ppi, 1x)')+opt('ppi',144,'2x (144 ppi)')+opt('ppi',150,'Medium (150 ppi)')+opt('ppi',216,'3x (216 ppi)')+opt('ppi',300,'High (300 ppi)')+'</select></label>'+
+    '<label>Background<select data-k="bg">'+opt('bg','transparent','Transparent (PNG, WebP)')+opt('bg','white','White')+'</select></label><label>Quality (JPEG, WebP)<input type="number" data-k="q" min="10" max="100" value="'+XO.q+'"></label>';
+  dkModal(selOnly?'Export Selection':'Export As',body,[{t:'Cancel',c:1},{t:'Export',p:1,f:b=>{b.querySelectorAll('[data-k]').forEach(i=>{XO[i.dataset.k]=i.type==='number'||i.dataset.k==='ppi'?+i.value:i.value});try{localStorage.setItem(XK,JSON.stringify(XO))}catch(_){}
+    if(selOnly)exportSel(L,XO).catch(e=>msg('Export failed: '+e.message));else exportAs(XO).catch(e=>msg('Export failed: '+e.message))}}])}
+async function exportSel(L,o){const u=uni(L),box={x:Math.floor(u.x),y:Math.floor(u.y),w:Math.ceil(u.x+u.w)-Math.floor(u.x),h:Math.ceil(u.y+u.h)-Math.floor(u.y)},svg=svgFor(L,box),nm=base()+'-selection';
+  if(o.fmt==='svg'){fileDownload(new Blob([svg],{type:'image/svg+xml'}),nm+'.svg');msg('Exported '+nm+'.svg');return}
+  const mime={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[o.fmt]||'image/png',ext=mime==='image/jpeg'?'jpg':mime.split('/')[1],r=await raster(svg,box.w,box.h,o.ppi/72,mime,o.bg==='white'?'#ffffff':null,o.q/100);fileDownload(r.blob,nm+'.'+ext);msg('Exported '+nm+'.'+ext+' ('+r.c.width+' × '+r.c.height+' px)')}
+window.exportAsDlg=exportAsDlg;
+/* the old PNG export drew every artboard into 1600 x 1200 - a stretched picture for any other shape: now the artboard's own proportions at 2x */
+window.fileExportPNG=()=>{const A=AB();raster(svgFor(null,null,ABI),A.w,A.h,2,'image/png',null).then(r=>{fileDownload(r.blob,base()+'.png');msg('Exported '+base()+'.png ('+r.c.width+' × '+r.c.height+' px)')}).catch(e=>msg('PNG export failed: '+e.message))};
+try{fileExportPNG=window.fileExportPNG}catch(_){}
+/* ---------- File Info ---------- */
+function fileInfo(){const I=(window.DOCMETA&&window.DOCMETA.info)||{},f=(k,t,ta)=>'<label>'+t+(ta?'<textarea data-k="'+k+'" rows="3">'+esc(I[k])+'</textarea>':'<input data-k="'+k+'" value="'+esc(I[k])+'">')+'</label>';
+  dkModal('File Info',f('title','Document Title')+f('author','Author')+f('desc','Description',1)+f('keys','Keywords (comma separated)')+f('copy','Copyright Notice'),[{t:'Cancel',c:1},{t:'OK',p:1,f:b=>{const info={};b.querySelectorAll('[data-k]').forEach(i=>{if(i.value.trim())info[i.dataset.k]=i.value.trim()});
+    if(window.docMeta)window.docMeta({...(window.DOCMETA||{}),info});else window.DOCMETA={...(window.DOCMETA||{}),info};if(window.DOCMETA)window.DOCMETA.info=info;if(typeof commit==='function')commit();msg('File Info saved with the document')}}])}
+/* the exported SVG carries it */
+{const _f=fileSVGString;window.fileSVGString=fileSVGString=function(ai){let s=_f(ai);const I=window.DOCMETA&&window.DOCMETA.info;if(I&&Object.keys(I).length){const md='<title>'+esc(I.title||'')+'</title><desc>'+esc(I.desc||'')+'</desc><metadata><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/"><rdf:Description>'+(I.title?'<dc:title>'+esc(I.title)+'</dc:title>':'')+(I.author?'<dc:creator>'+esc(I.author)+'</dc:creator>':'')+(I.keys?'<dc:subject>'+esc(I.keys)+'</dc:subject>':'')+(I.copy?'<dc:rights>'+esc(I.copy)+'</dc:rights>':'')+'</rdf:Description></rdf:RDF></metadata>';s=s.replace(/(<svg [^>]*>)/,'$1'+md)}return s}}
+/* ---------- Open Recent / Revert (kept in this browser) ---------- */
+/* the same list as the Home screen (recentAdd / recentList / recentOpen) */
+const RECENTL=()=>window.recentList?window.recentList():[];
+let REVERT=null;
+{const _s=window.dkSaved;window.dkSaved=function(){try{REVERT=docJSON()}catch(_){}if(_s)return _s.apply(this,arguments)}}
+function revert(){if(!REVERT)return;dkModal('Revert','Revert to the saved version of '+esc(window.DOCNAME||'Untitled-1')+'? All changes since then are lost.',[{t:'Cancel',c:1},{t:'Revert',p:1,f:()=>{fileLoadMasar(JSON.parse(REVERT));msg('Reverted to the saved version')}}])}
+/* ---------- Object ▸ Lock / Hide ▸ All Artwork Above / Other Layers ---------- */
+const hit=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+const above=()=>{const L=S();return objs.filter((o,i)=>!L.includes(o)&&pick(o)&&L.some(s=>i>objs.indexOf(s)&&hit(wbox(o),wbox(s))))};
+const otherLayers=()=>{const ly=new Set(S().map(o=>o.ly||0));return objs.filter(o=>!ly.has(o.ly||0)&&pick(o))};
+const doLock=L=>{if(!L.length){msg('Nothing to lock');return}L.forEach(o=>{o.g.dataset.lock='1'});commit();draw();msg('Locked '+L.length+' object'+(L.length>1?'s':''))};
+const doHide=L=>{if(!L.length){msg('Nothing to hide');return}L.forEach(o=>{o.g.style.display='none'});commit();draw();msg('Hid '+L.length+' object'+(L.length>1?'s':''))};
+/* ---------- images ---------- */
+const imgTarget=()=>{const L=S();if(L.length!==1)return null;const o=L[0],im=o.g.querySelectorAll('image');if(im.length!==1||o.g.querySelector('path,rect,ellipse,circle,polygon,text'))return null;return{o,im:im[0]}};
+const href=im=>im.getAttribute('href')||im.getAttributeNS('http://www.w3.org/1999/xlink','href');
+const loadImg=src=>new Promise((ok,no)=>{const I=new Image();I.crossOrigin='anonymous';I.onload=()=>ok(I);I.onerror=()=>no(new Error('the image could not be read'));I.src=src});
+async function cropImage(){const T=imgTarget();if(!T){msg('Crop Image: select one placed image');return}let I;try{I=await loadImg(href(T.im))}catch(e){msg(e.message);return}
+  const iw=I.naturalWidth,ih=I.naturalHeight,k=Math.min(1,520/iw,380/ih),cw=Math.round(iw*k),ch=Math.round(ih*k);let R={x:0,y:0,w:iw,h:ih};
+  const M=dkModal('Crop Image','<div style="position:relative;width:'+cw+'px;height:'+ch+'px;margin:auto;touch-action:none" id="crpw"><canvas id="crpc" width="'+cw+'" height="'+ch+'" style="display:block"></canvas></div><div id="crpi" style="text-align:center;opacity:.75;margin-top:6px"></div>',[{t:'Cancel',c:1},{t:'Apply',p:1,f:()=>{apply2()}}]);
+  const cv2=M&&M.box?M.box.querySelector('#crpc'):document.getElementById('crpc'),x=cv2.getContext('2d'),info=cv2.parentElement.nextElementSibling;
+  const paint=()=>{x.clearRect(0,0,cw,ch);x.drawImage(I,0,0,cw,ch);x.fillStyle='rgba(0,0,0,.55)';const r=[R.x*k,R.y*k,R.w*k,R.h*k];x.beginPath();x.rect(0,0,cw,ch);x.rect(r[0],r[1],r[2],r[3]);x.fill('evenodd');x.strokeStyle='#4F80FF';x.lineWidth=1.5;x.strokeRect(r[0]+.5,r[1]+.5,r[2]-1,r[3]-1);
+    x.fillStyle='#fff';[[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]].forEach(([a,b])=>{x.fillRect(r[0]+r[2]*a-4,r[1]+r[3]*b-4,8,8);x.strokeRect(r[0]+r[2]*a-4,r[1]+r[3]*b-4,8,8)});info.textContent=Math.round(R.w)+' × '+Math.round(R.h)+' px'};paint();
+  let D=null;cv2.addEventListener('pointerdown',e=>{const b=cv2.getBoundingClientRect(),p=[(e.clientX-b.left)/k,(e.clientY-b.top)/k],t=8/k,near=(v,a)=>Math.abs(v-a)<t;
+    const ex={l:near(p[0],R.x),r:near(p[0],R.x+R.w),t:near(p[1],R.y),b:near(p[1],R.y+R.h)};const inside=p[0]>R.x&&p[0]<R.x+R.w&&p[1]>R.y&&p[1]<R.y+R.h;
+    D={p,R0:{...R},ex,mv:!(ex.l||ex.r||ex.t||ex.b)&&inside,nw:!(ex.l||ex.r||ex.t||ex.b)&&!inside};cv2.setPointerCapture(e.pointerId);e.preventDefault()});
+  cv2.addEventListener('pointermove',e=>{if(!D)return;const b=cv2.getBoundingClientRect(),p=[Math.max(0,Math.min(iw,(e.clientX-b.left)/k)),Math.max(0,Math.min(ih,(e.clientY-b.top)/k))],dx=p[0]-D.p[0],dy=p[1]-D.p[1],r=D.R0;
+    if(D.nw){R={x:Math.min(D.p[0],p[0]),y:Math.min(D.p[1],p[1]),w:Math.abs(dx),h:Math.abs(dy)}}else if(D.mv){R={...r,x:Math.max(0,Math.min(iw-r.w,r.x+dx)),y:Math.max(0,Math.min(ih-r.h,r.y+dy))}}
+    else{let x0=r.x,y0=r.y,x1=r.x+r.w,y1=r.y+r.h;if(D.ex.l)x0=Math.min(x1-4,p[0]);if(D.ex.r)x1=Math.max(x0+4,p[0]);if(D.ex.t)y0=Math.min(y1-4,p[1]);if(D.ex.b)y1=Math.max(y0+4,p[1]);R={x:x0,y:y0,w:x1-x0,h:y1-y0}}paint()});
+  cv2.addEventListener('pointerup',()=>{D=null;if(R.w<2||R.h<2)R={x:0,y:0,w:iw,h:ih};paint()});
+  function apply2(){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(R.w));c.height=Math.max(1,Math.round(R.h));c.getContext('2d').drawImage(I,R.x,R.y,R.w,R.h,0,0,c.width,c.height);
+    const A=a=>parseFloat(T.im.getAttribute(a))||0,X=A('x'),Y=A('y'),W=A('width')||iw,H=A('height')||ih;
+    T.im.setAttribute('href',c.toDataURL('image/png'));T.im.setAttribute('x',X+R.x/iw*W);T.im.setAttribute('y',Y+R.y/ih*H);T.im.setAttribute('width',R.w/iw*W);T.im.setAttribute('height',R.h/ih*H);T.o.bb=BBX(T.o);apply(T.o);commit();draw();msg('Image cropped to '+c.width+' × '+c.height+' px')}}
+function rasterizeDlg(){const L=S();if(!L.length){msg('Rasterize: select the artwork first');return}
+  dkModal('Rasterize','<label>Resolution<select data-k="ppi"><option value="72">Screen (72 ppi)</option><option value="150" selected>Medium (150 ppi)</option><option value="300">High (300 ppi)</option></select></label><label>Background<select data-k="bg"><option value="t">Transparent</option><option value="w">White</option></select></label>',
+    [{t:'Cancel',c:1},{t:'OK',p:1,f:b=>{const ppi=+b.querySelector('[data-k=ppi]').value,bg=b.querySelector('[data-k=bg]').value==='w'?'#ffffff':null;rasterize(L,ppi,bg)}}])}
+async function rasterize(L,ppi,bg){const u=uni(L),box={x:u.x,y:u.y,w:Math.max(1,u.w),h:Math.max(1,u.h)};let r;try{r=await raster(svgFor(L,box),box.w,box.h,ppi/72,'image/png',bg)}catch(e){msg('Rasterize failed: '+e.message);return}
+  const url=r.c.toDataURL('image/png'),top=L.reduce((a,o)=>objs.indexOf(o)>objs.indexOf(a)?o:a,L[0]),n=add('<image href="'+url+'" x="'+box.x+'" y="'+box.y+'" width="'+box.w+'" height="'+box.h+'" preserveAspectRatio="none"/>');n.ly=top.ly;n.nm='Image';
+  objs=objs.filter(o=>o!==n);objs.splice(objs.indexOf(top)+1,0,n);L.forEach(o=>{o.g.remove();objs.splice(objs.indexOf(o),1)});layer.replaceChildren(...objs.map(q=>q.g));sel=new Set([n]);dsSel=new Set();commit();draw();msg('Rasterized at '+ppi+' ppi ('+r.c.width+' × '+r.c.height+' px)')}
+function mosaicDlg(){const T=imgTarget();if(!T){msg('Create Object Mosaic: select one placed image');return}
+  dkModal('Create Object Mosaic','<label>Tiles across<input type="number" data-k="nx" min="1" max="200" value="20"></label><label>Tiles down<input type="number" data-k="ny" min="1" max="200" value="20"></label><label>Spacing (px)<input type="number" data-k="sp" min="0" step="0.5" value="0"></label><label class="fxp"><input type="checkbox" data-k="del" checked> Delete Raster</label>',
+    [{t:'Cancel',c:1},{t:'OK',p:1,f:b=>{const v=k=>b.querySelector('[data-k='+k+']');mosaic(T,Math.max(1,Math.min(200,+v('nx').value|0)),Math.max(1,Math.min(200,+v('ny').value|0)),Math.max(0,+v('sp').value||0),v('del').checked)}}])}
+async function mosaic(T,nx,ny,sp,del){let I;try{I=await loadImg(href(T.im))}catch(e){msg(e.message);return}const c=document.createElement('canvas');c.width=nx;c.height=ny;const x=c.getContext('2d');x.drawImage(I,0,0,nx,ny);const D=x.getImageData(0,0,nx,ny).data;
+  const u=uni([T.o]),tw=u.w/nx,th=u.h/ny;let s='';for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const q=(j*nx+i)*4;if(D[q+3]<20)continue;const col='#'+[D[q],D[q+1],D[q+2]].map(v=>v.toString(16).padStart(2,'0')).join('');
+    s+='<rect x="'+(u.x+i*tw+sp/2).toFixed(2)+'" y="'+(u.y+j*th+sp/2).toFixed(2)+'" width="'+Math.max(.1,tw-sp).toFixed(2)+'" height="'+Math.max(.1,th-sp).toFixed(2)+'" fill="'+col+'"/>'}
+  const n=add(s);n.nm='Mosaic';n.ly=T.o.ly;objs=objs.filter(o=>o!==n);objs.splice(objs.indexOf(T.o)+1,0,n);if(del){T.o.g.remove();objs.splice(objs.indexOf(T.o),1)}layer.replaceChildren(...objs.map(q=>q.g));sel=new Set([n]);dsSel=new Set();commit();draw();msg('Object Mosaic: '+nx+' × '+ny+' tiles')}
+/* ---------- Shape ▸ Convert to Shape / Expand Shape ---------- */
+function convertToShape(){let n=0;S().forEach(o=>{const pe=o.g.children.length===1&&o.g.firstElementChild.tagName==='path'?o.g.firstElementChild:null;if(!pe)return;let L=0;try{L=pe.getTotalLength()}catch(_){return}const b=pe.getBBox();if(!(b.width>0&&b.height>0))return;
+    const P=[];for(let i=0;i<96;i++){const q=pe.getPointAtLength(L*i/96);P.push([q.x,q.y])}const tol=Math.max(.6,Math.min(b.width,b.height)*.01),cx=b.x+b.width/2,cy=b.y+b.height/2,rx=b.width/2,ry=b.height/2;
+    const onRect=P.every(([x,y])=>Math.min(Math.abs(x-b.x),Math.abs(x-b.x-b.width),Math.abs(y-b.y),Math.abs(y-b.y-b.height))<=tol),onEll=P.every(([x,y])=>Math.abs(Math.hypot((x-cx)/rx,(y-cy)/ry)-1)*Math.min(rx,ry)<=tol);
+    let tag=null;if(onRect&&Math.abs(L-2*(b.width+b.height))<tol*4)tag='rect';else if(onEll)tag='ellipse';if(!tag)return;
+    const ne=document.createElementNS('http://www.w3.org/2000/svg',tag);[...pe.attributes].forEach(a=>{if(a.name!=='d'&&a.name!=='data-p')ne.setAttribute(a.name,a.value)});
+    if(tag==='rect'){ne.setAttribute('x',b.x);ne.setAttribute('y',b.y);ne.setAttribute('width',b.width);ne.setAttribute('height',b.height)}else{ne.setAttribute('cx',cx);ne.setAttribute('cy',cy);ne.setAttribute('rx',rx);ne.setAttribute('ry',ry)}pe.replaceWith(ne);o.bb=BBX(o);apply(o);n++});
+  if(n){commit();draw();msg('Converted '+n+' path'+(n>1?'s':'')+' to live shapes')}else msg('Convert to Shape: only a path that is a rectangle or an ellipse can become a live shape')}
+function expandShape(){let n=0;S().forEach(o=>{if(!o.g.querySelector('rect,ellipse,circle,polygon,[data-p]'))return;try{if(typeof ensurePath==='function')ensurePath(o)}catch(_){}o.g.querySelectorAll('[data-p]').forEach(e=>e.removeAttribute('data-p'));o.bb=BBX(o);n++});if(n){commit();draw();msg('Expanded '+n+' shape'+(n>1?'s':'')+' to plain paths')}else msg('Expand Shape: select a live shape')}
+/* ---------- Repeat ▸ Radial / Grid / Mirror (the source is kept: Options rebuild it, Release gives it back, Expand keeps the copies) ---------- */
+const repOf=()=>{const L=S();return L.length===1&&L[0].g.dataset.rep?L[0]:null};
+function repBuild(o,R){const src=R.src,b=R.b,cx=b.x+b.w/2,cy=b.y+b.h/2,T=[];
+  if(R.k==='radial'){const n=Math.max(2,Math.min(60,R.n|0)),r=R.r,ox=cx,oy=cy+r;for(let i=0;i<n;i++)T.push('rotate('+(360*i/n)+' '+ox+' '+oy+')')}
+  else if(R.k==='grid'){for(let j=0;j<Math.max(1,R.rows|0);j++)for(let i=0;i<Math.max(1,R.cols|0);i++)T.push('translate('+(i*(b.w+R.gx))+' '+(j*(b.h+R.gy))+')')}
+  else{const ax=b.x+b.w+R.gap/2;T.push('','translate('+(2*ax)+' 0) scale(-1 1)')}
+  o.g.innerHTML=T.map(t=>t?'<g transform="'+t+'">'+src+'</g>':'<g>'+src+'</g>').join('');o.g.dataset.rep=JSON.stringify(R);o.bb=BBX(o);apply(o)}
+function repeatDlg(k,o0){let L=S();if(!L.length&&!o0){msg('Repeat: select the artwork first');return}
+  const R0=o0?JSON.parse(o0.g.dataset.rep):null;k=R0?R0.k:k;const v=(n,d)=>R0&&R0[n]!=null?R0[n]:d;
+  const body=k==='radial'?'<label>Instances<input type="number" data-k="n" min="2" max="60" value="'+v('n',8)+'"></label><label>Radius (px)<input type="number" data-k="r" min="0" step="1" value="'+Math.round(v('r',-1))+'"></label>':
+    k==='grid'?'<label>Columns<input type="number" data-k="cols" min="1" max="50" value="'+v('cols',3)+'"></label><label>Rows<input type="number" data-k="rows" min="1" max="50" value="'+v('rows',3)+'"></label><label>Horizontal spacing (px)<input type="number" data-k="gx" step="1" value="'+v('gx',10)+'"></label><label>Vertical spacing (px)<input type="number" data-k="gy" step="1" value="'+v('gy',10)+'"></label>':
+    '<label>Gap between the halves (px)<input type="number" data-k="gap" step="1" value="'+v('gap',0)+'"></label>';
+  dkModal('Repeat '+(k==='radial'?'Radial':k==='grid'?'Grid':'Mirror')+' Options',body,[{t:'Cancel',c:1},{t:'OK',p:1,f:b=>{const P={};b.querySelectorAll('[data-k]').forEach(i=>{P[i.dataset.k]=+i.value});
+    let o=o0;if(!o){if(L.length>1){groupSel();L=S()}o=L[0];const bb=o.bb||BBX(o);const R={k,src:o.g.innerHTML,b:{x:bb.x,y:bb.y,w:bb.width,h:bb.height}};o.g.dataset.rep=JSON.stringify(R)}
+    const R={...JSON.parse(o.g.dataset.rep),...P};if(R.k==='radial'&&!(R.r>0))R.r=Math.max(R.b.w,R.b.h)*1.2;repBuild(o,R);sel=new Set([o]);commit();draw();msg('Repeat '+R.k+' made · Object ▸ Repeat ▸ Options… changes it, Release gives the original back')}}])}
+function repRelease(){const o=repOf();if(!o)return;const R=JSON.parse(o.g.dataset.rep);o.g.innerHTML=R.src;delete o.g.dataset.rep;o.bb=BBX(o);apply(o);commit();draw();msg('Repeat released')}
+function repExpand(){const o=repOf();if(!o)return;delete o.g.dataset.rep;commit();draw();msg('Repeat expanded: the copies are plain artwork now')}
+/* ---------- Edit ▸ Paste on All Artboards ---------- */
+function pasteAll(){if(!CLIP){msg('Nothing to paste');return}const A0=AB(),made=[];ARTS.forEach((A,i)=>{const before=new Set(objs);pasteClip('place');const items=objs.filter(o=>!before.has(o));const dx=A.x-A0.x,dy=A.y-A0.y;items.forEach(o=>{o.m.tx+=dx;o.m.ty+=dy;apply(o)});made.push(...items)});
+  sel=new Set(made);dsSel=new Set();commit();draw();msg('Pasted on all '+ARTS.length+' artboards')}
+/* ---------- Edit ▸ Edit Colors ---------- */
+const H2=v=>'#'+v.map(c=>Math.max(0,Math.min(255,Math.round(c))).toString(16).padStart(2,'0')).join('');
+function recolor(L,fn){let n=0;const one=(e,a)=>{const v=e.getAttribute(a);const c=colRGB(hexOf(v||''));if(c){e.setAttribute(a,H2(fn(c,e)));n++}};
+  L.forEach(o=>{o.g.querySelectorAll('path,rect,ellipse,circle,polygon,polyline,line,text,tspan').forEach(e=>{one(e,'fill');one(e,'stroke');['data-grad','data-grads'].forEach(k=>{const g=gradOf(e,k);if(g&&g.s){g.s.forEach(s=>{const c=colRGB(hexOf(s[1]));if(c)s[1]=H2(fn(c,e))});e.setAttribute(k,JSON.stringify(g));n++}})})});
+  if(typeof syncGrads==='function')syncGrads();commit();draw();return n}
+const toHSL=([r,g,b])=>{r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s=0;if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h/=6}return[h,s,l]};
+const fromHSL=([h,s,l])=>{if(!s)return[l*255,l*255,l*255];const q=l<.5?l*(1+s):l+s-l*s,p=2*l-q,f=t=>{t=(t+1)%1;return t<1/6?p+(q-p)*6*t:t<.5?q:t<2/3?p+(q-p)*(2/3-t)*6:p};return[f(h+1/3)*255,f(h)*255,f(h-1/3)*255]};
+const needSel=f=>()=>{const L=S();if(!L.length){msg('Edit Colors: select the artwork first');return}f(L)};
+function satDlg(L){dkModal('Saturate','<label>Intensity (%)<input type="range" data-k="v" min="-100" max="100" value="20"><output data-o="v">20</output></label>',[{t:'Cancel',c:1},{t:'OK',p:1,f:b=>{const k=+b.querySelector('[data-k=v]').value/100;recolor(L,c=>{const h=toHSL(c);h[1]=Math.max(0,Math.min(1,k>=0?h[1]+(1-h[1])*k:h[1]*(1+k)));return fromHSL(h)});msg('Saturated by '+Math.round(k*100)+'%')}}]);
+  const bx=document.querySelector('.fxm:last-child .fxb')||document;bx.addEventListener('input',e=>{const o=bx.querySelector('[data-o=v]');if(o&&e.target.dataset.k==='v')o.textContent=e.target.value})}
+function balDlg(L){dkModal('Adjust Color Balance','<label>Red (%)<input type="number" data-k="r" min="-100" max="100" value="0"></label><label>Green (%)<input type="number" data-k="g" min="-100" max="100" value="0"></label><label>Blue (%)<input type="number" data-k="b" min="-100" max="100" value="0"></label>',
+  [{t:'Cancel',c:1},{t:'OK',p:1,f:b=>{const d=['r','g','b'].map(k=>(+b.querySelector('[data-k='+k+']').value||0)*2.55);recolor(L,c=>c.map((v,i)=>v+d[i]));msg('Color balance adjusted')}}])}
+function blendCols(L,how){const F=L.map(o=>({o,e:fillables(o)[0]})).filter(x=>x.e&&colRGB(hexOf(x.e.getAttribute('fill')||'')));if(F.length<3){msg('Blend colours: select at least three filled objects');return}
+  const c=o=>{const u=wbox(o);return[u.x+u.w/2,u.y+u.h/2]};if(how==='h')F.sort((a,b)=>c(a.o)[0]-c(b.o)[0]);else if(how==='v')F.sort((a,b)=>c(a.o)[1]-c(b.o)[1]);else F.sort((a,b)=>objs.indexOf(b.o)-objs.indexOf(a.o));
+  const A=colRGB(hexOf(F[0].e.getAttribute('fill'))),B=colRGB(hexOf(F[F.length-1].e.getAttribute('fill')));F.forEach((x,i)=>{const t=i/(F.length-1);x.e.setAttribute('fill',H2(A.map((v,q)=>v+(B[q]-v)*t)))});commit();draw();msg('Blended the fills of '+F.length+' objects')}
+/* ---------- menus ---------- */
+const sep={sep:1},M=window.MENUS;const find=(L,t)=>L.findIndex(it=>it&&it.t===t);
+const wrap=(name,fn)=>{const m=M&&M.find(x=>x[0]===name);if(!m)return;const f=m[1];m[1]=()=>{const L=f();try{fn(L)}catch(e){console.error(e)}return L}};
+wrap('File',L=>{const i=find(L,'Open…');if(i>=0)L.splice(i+1,0,{t:'Open Recent Files',sub:()=>{const R=RECENTL();return R.length?R.map((r,k)=>({t:r.n+'  ·  '+new Date(r.t).toLocaleString(),f:()=>window.recentOpen&&window.recentOpen(k)})).concat([sep,{t:'Clear Recent Files',f:()=>window.recentClear&&window.recentClear()}]):[{t:'No recent files',en:()=>false,f:()=>{}}]}});
+  const sv=find(L,'Save a Copy…');if(sv>=0)L.splice(sv+1,0,{t:'Revert',f:revert,en:()=>!!REVERT&&hi!==SAVEDHI});
+  const a=find(L,'Export As SVG…'),b=find(L,'Export As PNG…');const ex={t:'Export',sub:()=>[{t:'Export for Screens…',k:'Ctrl+Alt+E',f:()=>DK.open('assetexport')},{t:'Export As…',f:()=>exportAsDlg(false),en:()=>objs.length>0},{t:'Export Selection…',f:()=>exportAsDlg(true),en:()=>S().length>0},sep,{t:'Quick SVG',f:()=>fileExportSVG(),en:()=>objs.length>0},{t:'Quick PNG (2x)',f:()=>window.fileExportPNG(),en:()=>objs.length>0}]};
+  if(a>=0){L.splice(a,b===a+1?2:1,ex)}else L.push(ex);
+  const ds=find(L,'Document Setup…');if(ds>=0)L.splice(ds,0,{t:'File Info…',k:'Ctrl+Alt+Shift+I',f:fileInfo})});
+wrap('Edit',L=>{const p=find(L,'Paste in Place');if(p>=0)L.splice(p+1,0,{t:'Paste on All Artboards',k:'Ctrl+Alt+Shift+V',f:pasteAll,en:()=>!!CLIP&&ARTS.length>0});
+  const c=find(L,'Find and Replace…');const ec={t:'Edit Colors',sub:()=>[{t:'Blend Front to Back',f:needSel(L=>blendCols(L,'z')),en:()=>S().length>2},{t:'Blend Horizontally',f:needSel(L=>blendCols(L,'h')),en:()=>S().length>2},{t:'Blend Vertically',f:needSel(L=>blendCols(L,'v')),en:()=>S().length>2},sep,
+    {t:'Adjust Color Balance…',f:needSel(balDlg),en:()=>S().length>0},{t:'Convert to Grayscale',f:needSel(L=>{recolor(L,c=>{const y=.299*c[0]+.587*c[1]+.114*c[2];return[y,y,y]});msg('Converted to grayscale')}),en:()=>S().length>0},{t:'Invert Colors',f:needSel(L=>{recolor(L,c=>c.map(v=>255-v));msg('Colours inverted')}),en:()=>S().length>0},{t:'Saturate…',f:needSel(satDlg),en:()=>S().length>0}]};
+  if(c>=0)L.splice(c,0,ec,sep);else L.push(sep,ec)});
+wrap('Object',L=>{const lk=L.find(it=>it&&it.t==='Lock');if(lk){const f=lk.sub;lk.sub=()=>{const s=f();s.splice(1,0,{t:'All Artwork Above',f:()=>doLock(above()),en:()=>S().length>0},{t:'Other Layers',f:()=>doLock(otherLayers()),en:()=>S().length>0});return s}}
+  const hd=L.find(it=>it&&it.t==='Hide');if(hd){const f=hd.sub;hd.sub=()=>{const s=f();s.splice(1,0,{t:'All Artwork Above',f:()=>doHide(above()),en:()=>S().length>0},{t:'Other Layers',f:()=>doHide(otherLayers()),en:()=>S().length>0});return s}}
+  const cm=L.find(it=>it&&it.t==='Clipping Mask');if(cm){const f=cm.sub;cm.sub=()=>{const s=f();s.push({t:'Edit Contents',f:()=>{const o=S()[0];if(o&&isGroup(o))isoEnter(o)},en:()=>{const L2=S();return L2.length===1&&isGroup(L2[0])&&typeof clipMG==='function'&&!!clipMG(L2[0])}});return s}}
+  const ex=find(L,'Expand…');const add2=[{t:'Crop Image',f:cropImage,en:()=>!!imgTarget()},{t:'Rasterize…',f:rasterizeDlg,en:()=>S().length>0},{t:'Create Object Mosaic…',f:mosaicDlg,en:()=>!!imgTarget()},sep,
+    {t:'Shape',sub:()=>[{t:'Convert to Shape',f:convertToShape,en:()=>S().length>0},{t:'Expand Shape',f:expandShape,en:()=>S().length>0}]},
+    {t:'Repeat',sub:()=>[{t:'Radial',f:()=>repeatDlg('radial'),en:()=>S().length>0&&!repOf()},{t:'Grid',f:()=>repeatDlg('grid'),en:()=>S().length>0&&!repOf()},{t:'Mirror',f:()=>repeatDlg('mirror'),en:()=>S().length>0&&!repOf()},sep,{t:'Repeat Options…',f:()=>repeatDlg(null,repOf()),en:()=>!!repOf()},{t:'Release',f:repRelease,en:()=>!!repOf()},{t:'Expand',f:repExpand,en:()=>!!repOf()}]},sep];
+  if(ex>=0)L.splice(ex,0,...add2);else L.push(...add2)});
+window.MX={exportAs,exportSel,pdfOf,svgFor,raster,fileInfo,revert,recent:RECENTL,above,otherLayers,doLock,doHide,cropImage,rasterize,mosaic,convertToShape,expandShape,repBuild,repeatDlg,repRelease,repExpand,pasteAll,recolor,blendCols};
 })();
 
 /*TOOLS-END*/

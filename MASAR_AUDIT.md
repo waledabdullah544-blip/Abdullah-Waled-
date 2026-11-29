@@ -891,3 +891,54 @@ The owner's photos came from an old demo file (gold selection points), so every 
   - اختبار عشوائي: **5 seeds × 10 عمليات** على 16–22 شكل (دواير، بيضاوي مايل، مستطيلات مايلة، نجوم، منحنيات، تماس، نسخ مكررة): **صفر نقط غلط في كل خطوة**.
   - العملية نفسها بتاخد ~10ms.
 - Tests: tests/itrace2.js (7 checks: دايرة B/W وألوان، نجمة، gradient دائري، Make بـ gradients حقيقية، undo).
+
+## build 304 — التحديد مضبوط، تركيب البانلز زي Illustrator، وباقي القوايم
+**التحديد:**
+- اختبار على كل الحالات: مستطيل، مستطيل مدوّر، بيضاوي، مسار، نجمة/مضلع، نص، جروب، صورة، compound path. ومعاهم: مُدار، معكوس (Reflect)، مائل (Shear)، بعد تعديل نقطة بالـ Direct Selection، stroke عريض.
+- لقيت 3 أخطاء حقيقية في البوكس:
+  - **بيضاوي متدوّر بـ transform (SVG مستورد): 24px أكبر.**
+  - **جروب جواه عنصر متدوّر: 18px.**
+  - **نص متدوّر: 33px.**
+- السبب: `getBBox()` على الجروب بيلف أركان بوكس العنصر بدل شكله، والنص المتدوّر ماكانش بيتقرا التحويل بتاعه.
+- الحل `tightBB`: لكل عنصر، لو متوازي مع المحاور → getBBox بتاعه بالظبط، لو متلفّ → أبعد نقط على الحدود الحقيقية (مسح ثم تدقيق). اتعمل لكل الأماكن (add، bool، remove background، upscale…) عن طريق دالة واحدة `BBX`.
+- مُعيّن عدد الأضلاع (المعيّن) في المضلع كان بيروح شمال الشكل بعد Reflect: بقى دايماً جنب حافة البوكس اليمين.
+- tests/selbox.js: 23 فحص، الخطأ صفر في كل الحالات.
+
+**البانلز:**
+- كل الـ 25 بانل بتتسحب من المساحة الفاضية في العنوان (اتقاس).
+- الجديد زي Illustrator:
+  - **سحب الشريط اللي فوق الـ dock (») بيطلّع العمود كله** كـ stack عايم.
+  - **Floating stacks:** تحط بانل على حافة بانل عايم من فوق أو تحت → يتركبوا عمود واحد، بخط أزرق بيوضح مكان النزول.
+  - **مقبض (grip)** يحرّك الـ stack كله، ودبل كليك عليه يقفل الكل.
+  - سحب بانل من النص بيطلّعه والباقيين يقفلوا الفراغ.
+  - الـ stack لما يتحط على حافة الشاشة بيتلزق بنفس الترتيب.
+  - بيتحفظ وبيرجع بعد الـ reload.
+  - الـ stack بيفضل جوه الشاشة ومقبضه مايستخباش تحت الشرايط.
+- السحب بقى تحديث واحد لكل frame (requestAnimationFrame) فبقى ناعم.
+- tests/dockstack.js: 10 فحوص (ثابتة 3 مرات ورا بعض).
+
+**القوايم (اتضاف 30 عنصر، من 301 لـ 331):**
+- **File:**
+  - Open Recent Files (نفس قايمة شاشة Home).
+  - Revert.
+  - Export ▸ Export for Screens / Export As… (PNG/JPEG/WebP/SVG/PDF، 72–300 ppi، الحالي أو كل الـ artboards، خلفية شفافة/بيضا، جودة) / Export Selection… / Quick SVG / Quick PNG.
+  - File Info… (بيتحفظ مع الملف وبيتكتب في الـ SVG كـ title/desc/metadata).
+  - **PDF:** صفحة لكل artboard، مكتوب في المتصفح من غير أي مكتبة (صفر تكلفة)، لكنه صورة عالية الدقة مش فيكتور.
+  - **إصلاح:** الـ PNG القديم كان دايماً 1600×1200 → كل artboard مش 4:3 كان بيتمط. بقى بنسبته الحقيقية.
+- **Edit:**
+  - Paste on All Artboards.
+  - Edit Colors ▸ Blend Front to Back / Horizontally / Vertically، Adjust Color Balance…، Convert to Grayscale، Invert Colors، Saturate… (بيغيروا الـ fill والـ stroke والـ gradients).
+- **Object:**
+  - Lock / Hide ▸ All Artwork Above، Other Layers.
+  - Crop Image (نافذة قص بالماوس: سحب الحواف/التحريك/مستطيل جديد).
+  - Rasterize… (72/150/300 ppi).
+  - Create Object Mosaic….
+  - Shape ▸ Convert to Shape / Expand Shape.
+  - Repeat ▸ Radial / Grid / Mirror + Repeat Options… + Release + Expand. الأصل محفوظ جوه؛ **مش live زي Illustrator** (تعديل نسخة مابيغيرش الباقي).
+  - Clipping Mask ▸ Edit Contents.
+- tests/menus2.js: 22 فحص على **سلوك** كل عنصر، مش بس وجوده.
+- **لسه ناقص من Illustrator:**
+  - Effect: 3D، Pathfinder effects، Photoshop effects.
+  - Object: Envelope Distort، Live Paint، Text Wrap، Perspective ▸ Attach، Flatten Transparency، Graph ▸ Design/Marker.
+  - Type: Glyphs، Find Font.
+  - Select: Same ▸ Font.
