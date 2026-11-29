@@ -977,3 +977,37 @@ The owner's photos came from an old demo file (gold selection points), so every 
 - **Select ▸ Same:** Font Family / Font Family Style and Size.
 - tests/menus3.js: 13 فحص بالسلوك؛ كل تأثير بيتقاس على الرسمة نفسها.
 - **لسه ناقص:** 3D، Live Paint، Text Wrap، Pathfinder Effects، Perspective ▸ Attach، Flatten Transparency، Graph Design/Marker، Envelope ▸ Make with Mesh/Top Object.
+
+## build 306 — فتح ملفات Photoshop و Illustrator بالليرز (هجين)
+**File ▸ Open** (وفتح الملفات من المتصفح) بقى بيقرا **.psd / .psb** و **.ai** و **.pdf**. المكتبات بتنزل أول مرة تفتح فيها ملف وبعدين بتتخزّن في المتصفح، وكلها ببلاش وبرخصة تجارية: **ag-psd (MIT)** و **pdf.js (Apache-2.0)**.
+
+**Photoshop:** كل لير بيبقى لير في مسار، والـ Group بيبقى لير جواه sublayers بنفس الترتيب والأسماء.
+- لير بكسل: صورة في مكانها بالظبط، والـ layer mask متطبّق عليها.
+- لير Shape: **path فيكتور قابل للتعديل** بلونه والـ stroke بتاعه.
+- لير نص: **نص قابل للتعديل** بنفس الكلام والخط والحجم واللون.
+- بيتحفظ كمان: الإخفاء، الشفافية (opacity)، والـ blend mode.
+
+**Illustrator (.ai) / PDF:** ملفات الـ AI جواها PDF، فعمليات الرسم بتتحوّل لعناصر مسار قابلة للتعديل.
+- المسارات بكل أنواعها، والـ fill والـ stroke بسُمكه والخطوط المتقطّعة والـ caps والـ joins.
+- الفتحات (evenodd)، والشفافية والـ blend modes.
+- **التدرجات (خطّي ودائري) كـ gradients حقيقية قابلة للتعديل.**
+- الـ clipping masks، والصور المدمجة بالـ transform بتاعها، والنص قابل للتعديل.
+- **ليرز Illustrator** (المحفوظة جوه الملف كـ Optional Content) بتبقى ليرز في مسار.
+- كل صفحة أو artboard بتبقى artboard (لحد 20).
+- ملف PDF من غير فيكتور (اسكان): بيفتح كصورة.
+
+**الاختبار:** tests/import.js، 16 فحص على ملفات حقيقية في tests/fixtures/، منهم إن الليرز بتفضل زي ما هي بعد الحفظ وإعادة الفتح.
+
+**حدود معروفة:**
+- **PSD:**
+  - adjustment layers مش بتتستخدم.
+  - layer effects (ظل، stroke…) مش بتتقرا.
+  - الـ clipping masks بين الليرز مش بتتطبّق.
+  - shape بـ gradient أو pattern بيجي pixels.
+  - النص بستايل واحد للّير كله، ومن غير warp.
+- **AI:**
+  - لازم الملف يكون متحفوظ بـ "Create PDF Compatible File" (شغالة افتراضياً).
+  - الحاجات الخاصة بـ Illustrator (live effects، symbols، appearance، gradient mesh، أنماط النص) بتيجي على شكلها المرسوم مش live.
+  - النص بييجي قطع على حسب السطر.
+  - الخط لازم يكون موجود.
+  - الـ patterns مش بتتقرا.

@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 305</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 306</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -7202,7 +7202,7 @@ function fileExportSVG(){fileDownload(new Blob([fileSVGString()],{type:'image/sv
 function fileExportPNG(){const s=fileSVGString(),img=new Image(),u=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));
   img.onload=()=>{const c=document.createElement('canvas');c.width=1600;c.height=1200;c.getContext('2d').drawImage(img,0,0,1600,1200);URL.revokeObjectURL(u);c.toBlob(b=>{if(b){fileDownload(b,'masar-artwork.png');tb5Msg('Exported masar-artwork.png (1600 x 1200)')}})};
   img.onerror=()=>{URL.revokeObjectURL(u);tb5Msg('PNG export failed')};img.src=u}
-const FOPEN=document.createElement('input');FOPEN.type='file';FOPEN.id='fopen';FOPEN.accept='.masar,.svg,image/svg+xml,application/json';FOPEN.style.display='none';document.body.appendChild(FOPEN);
+const FOPEN=document.createElement('input');FOPEN.type='file';FOPEN.id='fopen';FOPEN.accept='.masar,.svg,image/svg+xml,application/json,.psd,.psb,.ai,.pdf,application/pdf';FOPEN.style.display='none';document.body.appendChild(FOPEN);
 function fileOpen(){FOPEN.value='';FOPEN.click()}
 function fileHex(c){const m=/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(c||'');return m?'#'+[m[1],m[2],m[3]].map(v=>(+v).toString(16).padStart(2,'0')).join(''):c}
 /* a plain SVG file: every shape (path, rect, ellipse, circle, line, polyline, polygon) becomes an object with its full transform and inherited style baked in; text and images are skipped */
@@ -7230,7 +7230,7 @@ function fileImportSVG(txt){const doc=new DOMParser().parseFromString(txt,'image
   if(ISO)isoExit();const made=[];
   out.forEach(r=>{const o=add(new XMLSerializer().serializeToString(r.c).replace(/ xmlns="[^"]*"/,''));if(r.M.some((v,i)=>Math.abs(v-[1,0,0,1,0,0][i])>1e-9))bakeAffine(o,r.M);made.push(o)});
   sel=new Set(made);dsSel=new Set();commit();draw();return{n:made.length,skipped}}
-FOPEN.addEventListener('change',()=>{const f=FOPEN.files&&FOPEN.files[0];if(!f)return;const rd=new FileReader();
+FOPEN.addEventListener('change',()=>{const f=FOPEN.files&&FOPEN.files[0];if(!f)return;if(/\.(psd|psb|ai|pdf)$/i.test(f.name)&&window.openDesign){window.openDesign(f);return}const rd=new FileReader();
   rd.onload=()=>{const t=String(rd.result||'');try{window.recentAdd&&recentAdd(f.name,t)}catch(_){}let D=null;if(!/^\s*</.test(t)){try{D=JSON.parse(t)}catch(_){}}
     if(D&&D.masar&&Array.isArray(D.objs)){fileLoadMasar(D);tb5Msg('Opened '+f.name);return}
     const r=/^\s*</.test(t)?fileImportSVG(t):null;
@@ -13021,12 +13021,12 @@ new MutationObserver(()=>{const f=document.querySelector('#home .hfoot');if(!f||
 /* ---- real files on the computer: keep the file handle, Ctrl+S writes back into the same file ---- */
 let HANDLE=null;window.FILEHANDLE=()=>HANDLE;
 const canFS=web&&'showOpenFilePicker' in window;
-async function openText(file,handle){const t=await file.text();let D=null;if(!/^\s*</.test(t)){try{D=JSON.parse(t)}catch(_){}}
+async function openText(file,handle){if(/\.(psd|psb|ai|pdf)$/i.test(file.name)&&window.openDesign){window.openDesign(file);return}const t=await file.text();let D=null;if(!/^\s*</.test(t)){try{D=JSON.parse(t)}catch(_){}}
   const go=()=>{if(D&&D.masar&&Array.isArray(D.objs))fileLoadMasar(D);else{const r=fileImportSVG(t);if(!r||!r.n){aiAlert('Masar can open .masar files and SVG files that contain shapes.');return}}
     HANDLE=handle&&/\.masar$/i.test(file.name)?handle:null;window.DOCNAME=file.name.replace(/\.[^.]+$/,'');window.DOCNAMED=!!HANDLE;try{view()}catch(_){}if(window.dkSaved)dkSaved();try{window.recentAdd&&recentAdd(file.name,t)}catch(_){}tb5Msg('Opened '+file.name)};
   window.HOME&&HOME.close();if(window.docDirty())dkModal('Open','Do you want to save changes to '+(window.DOCNAME||'Untitled-1')+' first?',[{t:'Cancel',c:1},{t:"Don't Save",f:go},{t:'Save',p:1,f:()=>{fileSave();go()}}]);else go()}
 if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(!p.files||!p.files.length)return;const h=p.files[0];try{await openText(await h.getFile(),h)}catch(e){aiAlert('Could not open the file: '+e.message)}});
-const TYPES=[{description:'Masar document',accept:{'application/x-masar':['.masar']}},{description:'SVG',accept:{'image/svg+xml':['.svg']}}];
+const TYPES=[{description:'Masar document',accept:{'application/x-masar':['.masar']}},{description:'SVG',accept:{'image/svg+xml':['.svg']}},{description:'Photoshop',accept:{'image/vnd.adobe.photoshop':['.psd','.psb']}},{description:'Illustrator / PDF',accept:{'application/pdf':['.ai','.pdf']}}];
 if(canFS){const _o=fileOpen;fileOpen=async function(){try{const[h]=await showOpenFilePicker({types:TYPES,excludeAcceptAllOption:false});await openText(await h.getFile(),h)}catch(e){if(e&&e.name!=='AbortError')_o()}}}
 async function writeTo(h){const w=await h.createWritable();await w.write(new Blob([docJSON()],{type:'application/x-masar'}));await w.close();if(window.dkSaved)dkSaved();try{window.recentAdd&&recentAdd(h.name,docJSON())}catch(_){}tb5Msg('Saved '+h.name)}
 async function saveAsPicker(){const h=await showSaveFilePicker({suggestedName:(window.DOCNAME||'Untitled-1')+'.masar',types:[TYPES[0]]});await writeTo(h);HANDLE=h;window.DOCNAME=h.name.replace(/\.masar$/i,'');window.DOCNAMED=true;try{view()}catch(_){}}
@@ -13881,6 +13881,137 @@ wrap('Type',L=>{const i=find(L,'Area Type Options…');const add=[{t:'Glyphs',k:
 wrap('Select',L=>{const s=L.find(it=>it&&it.t==='Same');if(s){const f=s.sub;s.sub=()=>{const r=f();r.push({t:'Font Family',f:()=>selSame('f'),en:()=>S().some(fontOf)},{t:'Font Family Style and Size',f:()=>selSame('s'),en:()=>S().some(fontOf)});return r}}});
 {const wm=M&&M.find(x=>x[0]==='Window');if(wm){const f=wm[1];wm[1]=()=>{const L=f();if(!L.some(it=>it&&it.t==='Glyphs')){const i=L.findIndex(it=>it&&it.t>'Glyphs'&&it.t!=='Workspace'&&it.t!=='Control'&&it.t!=='Tools'&&!it.sep&&i0(it));L.splice(i>=0?i:L.length,0,{t:'Glyphs',f:()=>DK.toggle('glyphs'),c:()=>DK.isOpen('glyphs')})}return L};const i0=it=>typeof it.t==='string'}}
 window.MX2={envRelease,glyphInsert,findFont,fontsUsed,selSame,GRP};
+})();
+
+/* ======================= build 306: open Photoshop (.psd / .psb) and Illustrator (.ai) / PDF files - with their layers (hybrid: pixel layers, vector shapes and editable text side by side) =======================
+   Readers load the first time a file is opened (then cached): ag-psd (MIT) for Photoshop, pdf.js (Apache-2.0) for Illustrator files (they carry a PDF inside) and PDF. */
+(()=>{
+const LIB={psd:'https://cdn.jsdelivr.net/npm/ag-psd@34.2.3/dist/bundle.js',pdf:'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs',pdfw:'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs'};
+const msg=t=>{if(typeof tb5Msg==='function')tb5Msg(t)};const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const r3n=v=>Math.round(v*1000)/1000,hx=(r,g,b)=>'#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+let psdP=null;const psdLib=()=>psdP||(psdP=new Promise((ok,no)=>{if(window.agPsd)return ok(window.agPsd);const s=document.createElement('script');s.src=LIB.psd;s.onload=()=>window.agPsd?ok(window.agPsd):no(new Error('the Photoshop reader did not load'));s.onerror=()=>{psdP=null;no(new Error('the Photoshop reader could not be downloaded (check the internet connection)'))};document.head.appendChild(s)}));
+let pdfP=null;const pdfLib=()=>pdfP||(pdfP=import(LIB.pdf).then(m=>{m.GlobalWorkerOptions.workerSrc=LIB.pdfw;return m}).catch(e=>{pdfP=null;throw new Error('the Illustrator / PDF reader could not be downloaded (check the internet connection)')}));
+/* ---------- a document from layers + objects, opened like a .masar file ---------- */
+function openDoc(name,W,H,layers,items){if(!layers.length)layers.push({id:1,name:'Layer 1',vis:true,lock:false,par:0,at:0});layers.forEach((l,i)=>{l.color=l.color||LYC[(l.id-1)%LYC.length];if(l.lock==null)l.lock=false;if(l.at==null)l.at=0});
+  const D={masar:1,build:306,ab:[W,H],arts:[{id:1,n:'Artboard 1',x:0,y:0,w:W,h:H}],abi:0,objs:items.map(o=>({a:o.a||{},h:o.h,m:{sx:1,sy:1,tx:0,ty:0},ly:o.ly,nm:o.nm})),lys:JSON.stringify({L:layers,A:layers[layers.length-1].id,N:layers.length,I:Math.max(...layers.map(l=>l.id))})};
+  fileLoadMasar(D);window.DOCNAME=name.replace(/\.[^.]+$/,'');window.DOCNAMED=false;try{window.lyNorm&&lyNorm();window.lyApply&&lyApply();window.lyRefresh&&lyRefresh()}catch(_){}try{fit()}catch(_){}try{view()}catch(_){}commit();draw();try{DK.open('layers')}catch(_){}}
+const ext=n=>(/\.([a-z0-9]+)$/i.exec(n||'')||[])[1]||'';
+/* ======================= Photoshop ======================= */
+const BM={'normal':'normal','multiply':'multiply','screen':'screen','overlay':'overlay','soft light':'soft-light','hard light':'hard-light','color dodge':'color-dodge','color burn':'color-burn','darken':'darken','lighten':'lighten','difference':'difference','exclusion':'exclusion','hue':'hue','saturation':'saturation','color':'color','luminosity':'luminosity','linear burn':'color-burn','linear dodge':'color-dodge','vivid light':'hard-light','pin light':'hard-light','darker color':'darken','lighter color':'lighten'};
+const paint=(L)=>{const op=L.opacity==null?1:L.opacity,bm=BM[L.blendMode]||'normal';return(op<1?' opacity="'+r3n(op)+'"':'')+(bm!=='normal'?' style="mix-blend-mode:'+bm+'"':'')};
+function maskedCanvas(L){const c=L.canvas;if(!c||!L.mask||!L.mask.canvas||L.mask.disabled)return c;const w=c.width,h=c.height,o=document.createElement('canvas');o.width=w;o.height=h;const x=o.getContext('2d');x.drawImage(c,0,0);
+  /* the mask is grey: white shows, black hides; outside its box the default colour applies */
+  const m=L.mask,mc=document.createElement('canvas');mc.width=w;mc.height=h;const mx=mc.getContext('2d');const dc=m.defaultColor||0;mx.fillStyle='rgb('+dc+','+dc+','+dc+')';mx.fillRect(0,0,w,h);mx.drawImage(m.canvas,(m.left||0)-(L.left||0),(m.top||0)-(L.top||0));
+  const md=mx.getImageData(0,0,w,h),id=x.getImageData(0,0,w,h);for(let i=0;i<w*h;i++)id.data[i*4+3]=id.data[i*4+3]*md.data[i*4]/255;x.putImageData(id,0,0);return o}
+function shapePath(L){const vm=L.vectorMask;if(!vm||!vm.paths||!vm.paths.length)return null;let d='';
+  vm.paths.forEach(p=>{const K=p.knots||[];if(K.length<2)return;const A=k=>[k.points[2],k.points[3]],I=k=>[k.points[0],k.points[1]],O=k=>[k.points[4],k.points[5]];
+    d+='M'+A(K[0]).map(r3n).join(' ');for(let i=1;i<K.length;i++)d+='C'+[...O(K[i-1]),...I(K[i]),...A(K[i])].map(r3n).join(' ');if(!p.open)d+='C'+[...O(K[K.length-1]),...I(K[0]),...A(K[0])].map(r3n).join(' ')+'Z'});return d||null}
+const col=c=>c?(c.r!=null?hx(c.r,c.g,c.b):(c.fr!=null?hx(c.fr*255,c.fg*255,c.fb*255):null)):null;
+async function openPSD(file){const T=await psdLib();const psd=T.readPsd(await file.arrayBuffer(),{skipThumbnail:true});const W=psd.width,H=psd.height,layers=[],items=[];let id=0,stats={px:0,vec:0,txt:0,skip:0};
+  const mk=(name,vis,par)=>{const l={id:++id,name:name||('Layer '+(id)),vis:vis!==false,lock:false,par,at:0};layers.push(l);return l};
+  const walk=(list,par)=>{(list||[]).forEach(L=>{if(L.children){const g=mk(L.name||'Group',!L.hidden,par);walk(L.children,g.id);return}
+      const ly=mk(L.name,!L.hidden,par),nm=L.name||'Layer';
+      /* text: editable text, same font, size and colour */
+      if(L.text&&L.text.text!=null&&L.text.text!==''){const t=L.text,tf=t.transform||[1,0,0,1,L.left||0,L.top||0],st=t.style||{},sc=Math.hypot(tf[0],tf[1])||1,fs=r3n((st.fontSize||12)*sc),fam=(st.font&&st.font.name)||'Arial',fill=col(st.fillColor)||'#000000';
+        const lines=String(t.text).replace(/\r\n?/g,'\n').split('\n');let k=0;const ts=lines.map((ln,i)=>{const s='<tspan x="'+r3n(tf[4])+'" dy="'+(i?r3n(fs*1.2):0)+'" data-r="'+k+'">'+esc(ln)+'</tspan>';k+=ln.length+1;return s}).join('');
+        items.push({ly:ly.id,nm,h:'<text x="'+r3n(tf[4])+'" y="'+r3n(tf[5])+'" font-family="\''+esc(fam)+'\',sans-serif" font-size="'+fs+'" fill="'+fill+'" data-raw="'+esc(lines.join('\n'))+'" data-kind="pt"'+(L.opacity!=null&&L.opacity<1?' opacity="'+r3n(L.opacity)+'"':'')+' style="white-space:pre'+((BM[L.blendMode]||'normal')!=='normal'?';mix-blend-mode:'+BM[L.blendMode]:'')+'">'+ts+'</text>'});stats.txt++;return}
+      /* shape layer: a real vector path */
+      const d=shapePath(L);if(d&&L.vectorFill&&(L.vectorFill.type==='color'||!L.vectorFill.type)){const fill=col(L.vectorFill.color)||'#000000',vs=L.vectorStroke;let stroke='';if(vs&&vs.strokeEnabled!==false&&vs.lineWidth){const sw=vs.lineWidth.value||vs.lineWidth||1,sc2=vs.content&&vs.content.color?col(vs.content.color):'#000000';stroke=' stroke="'+sc2+'" stroke-width="'+r3n(sw)+'"'}
+        const fo=L.fillOpacity!=null&&L.fillOpacity<1?' fill-opacity="'+r3n(L.fillOpacity)+'"':'';items.push({ly:ly.id,nm,h:'<path d="'+d+'" fill="'+(vs&&vs.fillEnabled===false?'none':fill)+'"'+fo+stroke+' fill-rule="nonzero"'+paint(L)+'/>'});stats.vec++;return}
+      /* pixels (with the layer mask) */
+      const c=maskedCanvas(L);if(c&&c.width>0&&c.height>0){items.push({ly:ly.id,nm,h:'<image href="'+c.toDataURL('image/png')+'" x="'+(L.left||0)+'" y="'+(L.top||0)+'" width="'+c.width+'" height="'+c.height+'" preserveAspectRatio="none"'+paint(L)+'/>'});stats.px++;return}
+      stats.skip++;/* adjustment / empty layers have no pixels here */})};
+  walk(psd.children,0);
+  if(!items.length&&psd.canvas){const l=mk('Background',true,0);items.push({ly:l.id,nm:'Image',h:'<image href="'+psd.canvas.toDataURL('image/png')+'" x="0" y="0" width="'+W+'" height="'+H+'" preserveAspectRatio="none"/>'});stats.px++}
+  openDoc(file.name,W,H,layers,items);return{W,H,layers:layers.length,...stats}}
+window.IMP={openPSD,psdLib,pdfLib,openDoc};
+})();
+
+/* ======================= Illustrator (.ai) / PDF: the page's drawing operations become editable Masar objects; the layers inside the file become Masar layers ======================= */
+(()=>{
+const msg=t=>{if(typeof tb5Msg==='function')tb5Msg(t)};const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const r3n=v=>Math.round(v*1000)/1000,hx=(r,g,b)=>'#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+const mul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
+const ap=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
+const colOf=a=>{if(a==null)return null;if(typeof a==='string')return/^#[0-9a-f]{6}$/i.test(a)?a.toLowerCase():null;if(Array.isArray(a)||ArrayBuffer.isView(a)){const v=[...a];if(typeof v[0]==='string')return colOf(v[0]);if(v.length>=3){const k=v.some(x=>x>1)?1:255;return hx(v[0]*k,v[1]*k,v[2]*k)}}return null};
+function findShading(a){/* pdf.js shading IR: ['RadialAxial', type, bbox, stops, p0, p1, r0, r1] - somewhere in the arguments */let r=null;const w=x=>{if(r||!x||typeof x!=='object')return;if(Array.isArray(x)&&x[0]==='RadialAxial'){r=x;return}if(Array.isArray(x))x.forEach(w)};w(a);return r}
+async function openPDF(file){const P=await window.IMP.pdfLib(),OPS=P.OPS;let doc;
+  try{doc=await P.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,fontExtraProperties:true}).promise}
+  catch(e){throw new Error(/\.ai$/i.test(file.name)?'this Illustrator file has no PDF part: in Illustrator, Save As .ai with "Create PDF Compatible File" ticked (it is on by default)':'this PDF could not be read ('+(e.message||e)+')')}
+  /* layers kept in the file (Optional Content groups) */
+  let ocg={};try{const cfg=await doc.getOptionalContentConfig();const G=cfg.getGroups?cfg.getGroups():null;if(G)for(const id in G)ocg[id]={name:G[id].name||'Layer',vis:G[id].visible!==false}}catch(_){}
+  const layers=[],items=[],lyOf=new Map();let lid=0;const lyFor=key=>{if(lyOf.has(key))return lyOf.get(key);const o=key&&ocg[key]?ocg[key]:{name:key?'Layer '+(lid+1):'Layer 1',vis:true};const l={id:++lid,name:o.name,vis:o.vis,lock:false,par:0,at:0};layers.push(l);lyOf.set(key,l.id);return l.id};
+  const N=Math.min(doc.numPages,20),arts=[];let ox=0,maxH=0,stats={paths:0,images:0,texts:0,grads:0,clips:0};
+  for(let pn=1;pn<=N;pn++){const page=await doc.getPage(pn),vp=page.getViewport({scale:1}),W=vp.width,H=vp.height;arts.push({id:pn,n:'Artboard '+pn,x:ox,y:0,w:Math.round(W),h:Math.round(H)});maxH=Math.max(maxH,H);
+    const base=mul([1,0,0,1,ox,0],vp.transform),OL=await page.getOperatorList(),F=OL.fnArray,A=OL.argsArray;
+    let gs={ctm:base,fill:'#000000',fa:1,stroke:'#000000',sa:1,lw:1,cap:'butt',join:'miter',ml:10,dash:null,bm:'normal',clip:null,fillSh:null,strokeSh:null};const stack=[];let d='',pendClip=null,oc=[],texts=[];
+    const curLy=()=>lyFor(oc.length?oc[oc.length-1]:null);
+    /* pdf.js 4 keeps a gradient as an object of the page, referenced by id ("pattern_…") */
+    const shadeOf=async a=>{const IR=findShading(a);if(IR)return IR;const id=[...(a||[])].flat().find(x=>typeof x==='string'&&/^pattern_|^shading_/i.test(x));if(!id)return null;
+      const o=await new Promise(r=>{let done=false;const f=v=>{if(!done){done=true;r(v)}};try{page.objs.get(id,f)}catch(_){try{page.commonObjs.get(id,f)}catch(__){f(null)}}setTimeout(()=>f(null),3000)});return findShading(o)};
+    const scaleOf=m=>Math.sqrt(Math.abs(m[0]*m[3]-m[1]*m[2]))||1;
+    const wrapClip=h=>{if(!gs.clip)return h;stats.clips++;const id='ic'+(++window.__icN||(window.__icN=1));return'<clipPath id="'+id+'"><path d="'+gs.clip+'"/></clipPath><g clip-path="url(#'+id+')">'+h+'</g>'};
+    const gradOf=(IR,m)=>{/* -> Masar gradient in artboard coordinates */const type=IR[1],stops=(IR[3]||[]).map(s=>[r3n(+s[0]),colOf(s[1])||'#000000']),p0=ap(m,IR[4][0],IR[4][1]),p1=ap(m,IR[5][0],IR[5][1]);
+      if(type===2||type==='axial')return{t:'l',p:[p0,p1].flat().map(r3n),s:stops};const r1=(IR[7]||0)*scaleOf(m);return{t:'r',p:[r3n(p1[0]),r3n(p1[1]),r3n(p1[0]+r1),r3n(p1[1])],s:stops}};
+    const emit=(fill,stroke,eo)=>{if(!d)return;const s=scaleOf(gs.ctm);let attrs='d="'+d+'"',grad=null;
+      if(fill){if(gs.fillSh){grad=gs.fillSh;attrs+=' fill="'+grad.s[0][1]+'"'}else attrs+=' fill="'+gs.fill+'"';if(gs.fa<1)attrs+=' fill-opacity="'+r3n(gs.fa)+'"';if(eo)attrs+=' fill-rule="evenodd"'}else attrs+=' fill="none"';
+      if(stroke){attrs+=' stroke="'+gs.stroke+'" stroke-width="'+r3n(Math.max(.01,gs.lw*s))+'"';if(gs.sa<1)attrs+=' stroke-opacity="'+r3n(gs.sa)+'"';if(gs.cap!=='butt')attrs+=' stroke-linecap="'+gs.cap+'"';if(gs.join!=='miter')attrs+=' stroke-linejoin="'+gs.join+'"';if(gs.dash&&gs.dash.length)attrs+=' stroke-dasharray="'+gs.dash.map(v=>r3n(v*s)).join(' ')+'"'}
+      if(gs.bm!=='normal')attrs+=' style="mix-blend-mode:'+gs.bm+'"';if(grad){attrs+=' data-grad="'+esc(JSON.stringify(grad))+'"';stats.grads++}
+      items.push({ly:curLy(),nm:'Path',h:wrapClip('<path '+attrs+'/>')});stats.paths++};
+    for(let i=0;i<F.length;i++){const fn=F[i],a=A[i]||[];
+      switch(fn){
+        case OPS.save:stack.push({...gs});break;
+        case OPS.restore:if(stack.length)gs=stack.pop();break;
+        case OPS.transform:gs.ctm=mul(gs.ctm,a);break;
+        case OPS.setLineWidth:gs.lw=a[0];break;
+        case OPS.setLineCap:gs.cap=['butt','round','square'][a[0]]||'butt';break;
+        case OPS.setLineJoin:gs.join=['miter','round','bevel'][a[0]]||'miter';break;
+        case OPS.setMiterLimit:gs.ml=a[0];break;
+        case OPS.setDash:gs.dash=a[0]&&a[0].length?[...a[0]]:null;break;
+        case OPS.setFillRGBColor:case OPS.setFillGray:case OPS.setFillCMYKColor:case OPS.setFillColor:{const c=colOf(a);if(c){gs.fill=c;gs.fillSh=null}break}
+        case OPS.setStrokeRGBColor:case OPS.setStrokeGray:case OPS.setStrokeCMYKColor:case OPS.setStrokeColor:{const c=colOf(a);if(c){gs.stroke=c;gs.strokeSh=null}break}
+        case OPS.setFillColorN:{const IR=await shadeOf(a);if(IR){const pm=a.find(x=>Array.isArray(x)&&x.length===6&&x.every(n=>typeof n==='number'));gs.fillSh=gradOf(IR,mul(base,pm||[1,0,0,1,0,0]))}else{const c=colOf(a);if(c){gs.fill=c;gs.fillSh=null}}break}
+        case OPS.setStrokeColorN:{const c=colOf(a);if(c)gs.stroke=c;break}
+        case OPS.setGState:{(a[0]||[]).forEach(([k,v])=>{if(k==='ca')gs.fa=v;else if(k==='CA')gs.sa=v;else if(k==='LW')gs.lw=v;else if(k==='BM'){const b=String(v&&v.name||v).toLowerCase().replace(/^\//,'');gs.bm={normal:'normal',compatible:'normal',multiply:'multiply',screen:'screen',overlay:'overlay',softlight:'soft-light',hardlight:'hard-light',colordodge:'color-dodge',colorburn:'color-burn',darken:'darken',lighten:'lighten',difference:'difference',exclusion:'exclusion',hue:'hue',saturation:'saturation',color:'color',luminosity:'luminosity'}[b]||'normal'}});break}
+        case OPS.constructPath:{const ops=a[0],c=a[1];let k=0,cur=[0,0],st=[0,0];const P=(x,y)=>{const p=ap(gs.ctm,x,y);return r3n(p[0])+' '+r3n(p[1])};
+          for(const o of ops){if(o===OPS.moveTo){d+='M'+P(c[k],c[k+1]);cur=st=[c[k],c[k+1]];k+=2}else if(o===OPS.lineTo){d+='L'+P(c[k],c[k+1]);cur=[c[k],c[k+1]];k+=2}
+            else if(o===OPS.curveTo){d+='C'+P(c[k],c[k+1])+' '+P(c[k+2],c[k+3])+' '+P(c[k+4],c[k+5]);cur=[c[k+4],c[k+5]];k+=6}
+            else if(o===OPS.curveTo2){d+='C'+P(cur[0],cur[1])+' '+P(c[k],c[k+1])+' '+P(c[k+2],c[k+3]);cur=[c[k+2],c[k+3]];k+=4}
+            else if(o===OPS.curveTo3){d+='C'+P(c[k],c[k+1])+' '+P(c[k+2],c[k+3])+' '+P(c[k+2],c[k+3]);cur=[c[k+2],c[k+3]];k+=4}
+            else if(o===OPS.closePath){d+='Z';cur=st}
+            else if(o===OPS.rectangle){const x=c[k],y=c[k+1],w=c[k+2],h=c[k+3];d+='M'+P(x,y)+'L'+P(x+w,y)+'L'+P(x+w,y+h)+'L'+P(x,y+h)+'Z';cur=st=[x,y];k+=4}}break}
+        case OPS.clip:case OPS.eoClip:pendClip=true;break;
+        case OPS.fill:case OPS.eoFill:case OPS.stroke:case OPS.closeStroke:case OPS.fillStroke:case OPS.eoFillStroke:case OPS.closeFillStroke:case OPS.closeEOFillStroke:case OPS.endPath:{
+          if(fn===OPS.closeStroke||fn===OPS.closeFillStroke||fn===OPS.closeEOFillStroke)d+='Z';
+          const fill=[OPS.fill,OPS.eoFill,OPS.fillStroke,OPS.eoFillStroke,OPS.closeFillStroke,OPS.closeEOFillStroke].includes(fn),stroke=[OPS.stroke,OPS.closeStroke,OPS.fillStroke,OPS.eoFillStroke,OPS.closeFillStroke,OPS.closeEOFillStroke].includes(fn),eo=[OPS.eoFill,OPS.eoFillStroke,OPS.closeEOFillStroke].includes(fn);
+          if(fill||stroke)emit(fill,stroke,eo);
+          if(pendClip){/* a clip that is the whole page is not a clip */const pg='M'+r3n(ox)+' 0';gs.clip=d&&!(d.split(/[MLZ]/).length<=6&&d.includes('M'+r3n(ox)+' ')&&d.includes(' '+r3n(H)))?d:gs.clip;pendClip=false}d='';break}
+        case OPS.shadingFill:{const IR=await shadeOf(a);if(IR){const g=gradOf(IR,gs.ctm),dd=gs.clip||('M'+r3n(ox)+' 0H'+r3n(ox+W)+'V'+r3n(H)+'H'+r3n(ox)+'Z');items.push({ly:curLy(),nm:'Gradient',h:'<path d="'+dd+'" fill="'+g.s[0][1]+'" data-grad="'+esc(JSON.stringify(g))+'"'+(gs.bm!=='normal'?' style="mix-blend-mode:'+gs.bm+'"':'')+(gs.fa<1?' fill-opacity="'+r3n(gs.fa)+'"':'')+'/>'});stats.grads++}break}
+        case OPS.paintImageXObject:case OPS.paintInlineImageXObject:{try{let img=fn===OPS.paintInlineImageXObject?a[0]:await new Promise(r=>{try{page.objs.get(a[0],r)}catch(_){try{page.commonObjs.get(a[0],r)}catch(__){r(null)}}});if(!img)break;
+            const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');
+            if(img.bitmap)x.drawImage(img.bitmap,0,0);else if(img.data){const id=x.createImageData(img.width,img.height),s=img.data,n=img.width*img.height;if(s.length===n*4)id.data.set(s);else if(s.length===n*3){for(let q=0;q<n;q++){id.data[q*4]=s[q*3];id.data[q*4+1]=s[q*3+1];id.data[q*4+2]=s[q*3+2];id.data[q*4+3]=255}}else{for(let q=0;q<n;q++){const v=s[q]==null?0:s[q];id.data[q*4]=id.data[q*4+1]=id.data[q*4+2]=v;id.data[q*4+3]=255}}x.putImageData(id,0,0)}
+            const m=gs.ctm,T=[m[0],m[1],-m[2],-m[3],m[2]+m[4],m[3]+m[5]].map(r3n);items.push({ly:curLy(),nm:'Image',h:wrapClip('<image href="'+c.toDataURL('image/png')+'" x="0" y="0" width="1" height="1" preserveAspectRatio="none" transform="matrix('+T.join(' ')+')"/>')});stats.images++}catch(_){}break}
+        case OPS.beginMarkedContentProps:{const tag=a[0],pr=a[1];let id=null;if(tag==='OC'){if(typeof pr==='string')id=pr;else if(pr&&pr.id)id=pr.id;else if(pr&&pr.ids&&pr.ids[0])id=pr.ids[0]}oc.push(id||(oc.length?oc[oc.length-1]:null));break}
+        case OPS.beginMarkedContent:oc.push(oc.length?oc[oc.length-1]:null);break;
+        case OPS.endMarkedContent:oc.pop();break;
+        case OPS.showText:case OPS.showSpacedText:case OPS.nextLineShowText:case OPS.nextLineSetSpacingShowText:texts.push({fill:gs.fill,ly:curLy()});break}}
+    /* text: editable, from the page's text content (in order with the drawing operations above for colour and layer) */
+    try{const tc=await page.getTextContent(),styles=tc.styles||{};let k=0;for(const it of tc.items){if(!it.str||!it.str.trim()){k++;continue}const t=P.Util.transform(base,it.transform),fs=Math.hypot(t[2],t[3])||Math.hypot(t[0],t[1])||12,ang=Math.atan2(t[1],t[0]),ref=texts[Math.min(k,texts.length-1)]||{fill:'#000000',ly:lyFor(null)},fam=(styles[it.fontName]&&styles[it.fontName].fontFamily)||'sans-serif';k++;
+        const tr=Math.abs(ang)>1e-3?' transform="rotate('+r3n(ang*180/Math.PI)+' '+r3n(t[4])+' '+r3n(t[5])+')"':'';
+        items.push({ly:ref.ly,nm:'Text',h:'<text x="'+r3n(t[4])+'" y="'+r3n(t[5])+'" font-family="'+esc(fam)+'" font-size="'+r3n(fs)+'" fill="'+ref.fill+'" data-raw="'+esc(it.str)+'" data-kind="pt" style="white-space:pre"'+tr+'><tspan x="'+r3n(t[4])+'" dy="0" data-r="0">'+esc(it.str)+'</tspan></text>'});stats.texts++}}catch(_){}
+    ox+=W+50}
+  if(!items.length){/* nothing vector in it (a scan): the page as an image */const page=await doc.getPage(1),vp=page.getViewport({scale:2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;items.push({ly:lyFor(null),nm:'Page',h:'<image href="'+c.toDataURL('image/png')+'" x="0" y="0" width="'+vp.width/2+'" height="'+vp.height/2+'" preserveAspectRatio="none"/>'});stats.images++}
+  /* layers in the order they are first drawn (first = back) */
+  window.IMP.openDoc(file.name,arts[0].w,arts[0].h,layers,items);if(arts.length>1){try{ARTS=arts;abSync&&abSync();abRender&&abRender();fit&&fit();commit();draw()}catch(_){}}
+  return{pages:N,layers:layers.length,...stats}}
+window.IMP.openPDF=openPDF;
+/* Open: Photoshop / Illustrator / PDF */
+window.openDesign=async file=>{const go=async()=>{const e=(/\.([a-z0-9]+)$/i.exec(file.name)||[])[1].toLowerCase();msg('Opening '+file.name+'…');try{window.HOME&&HOME.close()}catch(_){}
+    try{const r=e==='psd'||e==='psb'?await window.IMP.openPSD(file):await openPDF(file);
+      msg('Opened '+file.name+' · '+r.layers+' layer'+(r.layers===1?'':'s')+(r.px!=null?' · '+r.px+' pixel, '+r.vec+' vector, '+r.txt+' text'+(r.skip?' ('+r.skip+' adjustment / empty layers not used)':''):' · '+r.paths+' paths, '+r.texts+' texts, '+r.images+' images'+(r.grads?', '+r.grads+' gradients':'')+(r.pages>1?', '+r.pages+' artboards':'')));return r}
+    catch(err){aiAlert('Could not open '+file.name+': '+(err.message||err));return null}};
+  if(window.docDirty&&window.docDirty())return new Promise(res=>dkModal('Open','Do you want to save changes to '+(window.DOCNAME||'Untitled-1')+' first?',[{t:'Cancel',c:1,f:()=>res(null)},{t:"Don't Save",f:()=>{go().then(res)}},{t:'Save',p:1,f:()=>{fileSave();go().then(res)}}]));
+  return go()};
 })();
 
 /*TOOLS-END*/
