@@ -806,3 +806,30 @@ The owner: "the overlaps are not accurate, it does not read the intersections ri
   - The drop-down moves by its title bar like the other pop-ups.
 - **None swatch:** a smooth red diagonal of constant width from corner to corner on white (an SVG line) in the toolbar, the swatches, Appearance, Properties and the colour panels. The CSS gradient stops drew a jagged, broken line. With None the stroke box in the toolbar is a white square with the red line, as in Illustrator.
 - Test: tests/apflyout.js. tests/layers3.js "Options persist after reload" fails at random before and after (reload timing), not a regression.
+
+## build 299 — Blend, Symbol Sprayer, Knife, Eraser, menus, toolbar, Window panels, perspective handles, icons
+The owner's photos came from an old demo file (gold selection points), so every tool was re-checked on the current build with the mouse.
+- **Blend twisted and pinched:** the two shapes were matched anchor to anchor in their stored order, so a square's corners went to a circle's sides and opposite winding flipped the steps over.
+  - Closed shapes now get twice the anchors (splitting keeps the exact curve: the square gains its edge middles, the circle its diagonals).
+  - The second shape takes the first one's winding.
+  - The start point is the one that pairs every anchor with the nearest anchor of the other shape, once both are scaled to the same box.
+  - Start points set by hand are kept.
+  - Square → circle, star → circle, triangle → rectangle now morph cleanly.
+  - A stroke or fill that only one key has grows in or fades out instead of appearing halfway.
+- **Symbol Sprayer "not working":** a new document had no symbols, so it only showed a message. It now has 6 ready-made symbols (original simple shapes: Dot, Star, Leaf, Flower, Drop, Sparkle) and the first is selected, so it sprays at once. The selected symbol is outlined in blue.
+- **Knife:** the cut closed one side with rays to a far frame and failed on some smooth strokes. The stroke now goes through the planar arrangement as a cutting line (exact on any stroke, curves kept). Hand tremor is smoothed out of the cut (running mean over about 6 screen pixels, ends kept).
+- **Eraser:** the preview rebuilt the whole swept outline on every mouse event, getting slower as the stroke grew (10 ms per move at 600 points on a fast machine). It now redraws once per frame, and a round nib is shown as a round-capped stroke of the nib size: 0.2 ms, the same look. The real erase is computed once at release.
+- **Menus taller than the window** (Window menu on a laptop) first get compact rows, then two columns. Everything stays visible under the menu bar, no scrolling.
+- **Window menu:**
+  - The ✓ only shows on panels you can actually see.
+  - Choosing a panel that is open but hidden (a tab behind another, or a collapsed icon) brings it to the front instead of closing it.
+  - All 23 panels open without errors.
+- **Toolbar like Illustrator:**
+  - Width is after Scale, and Graph after Symbol Sprayer; both had landed under the colour boxes.
+  - On a short window the tool buttons shrink (32 → 20 px) until everything fits, so Fill / Stroke, Color / Gradient / None, the drawing modes and the screen modes are always visible (they were cut off at 657 / 768 px).
+- **Perspective Grid:** a vanishing point outside the view keeps its handle at the view edge with an arrow pointing to it, and dragging that handle brings the point in. Before, both points were off-screen at the default view and could not be grabbed. The ground point is blue.
+- **Icons:** Artboard tool = a frame with crop marks on two corners; Shape Builder = two overlapping circles with a pointer and a plus.
+- **Mesh lines:** thin solid selection blue (they were dashed gold over dark grey).
+- **Checked and working on the current build:** Free Transform (all 4 modes), Slice and Slice Selection (numbered red slice, select and move), Mesh (add points, colour, drag), Perspective Selection (attach to a plane, move in perspective), plane keys 1–4.
+- **Not done:** Mesh lines bend when a point moves (they stay straight).
+- Tests: tests/b299.js (11 checks); tests/symbols.js updated for the ready-made symbols.
