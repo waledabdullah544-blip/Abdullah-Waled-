@@ -13822,6 +13822,8 @@ wrap('Object',L=>{const lk=L.find(it=>it&&it.t==='Lock');if(lk){const f=lk.sub;l
 window.MX={exportAs,exportSel,pdfOf,svgFor,raster,fileInfo,revert,recent:RECENTL,above,otherLayers,doLock,doHide,cropImage,rasterize,mosaic,convertToShape,expandShape,repBuild,repeatDlg,repRelease,repExpand,pasteAll,recolor,blendCols};
 })();
 
+/* build 305: tool menus, flyouts and torn-off tool groups open ABOVE the rulers and the canvas overlays (they were under the vertical ruler) - Illustrator shows them on top of everything */
+{const q=document.createElement('style');q.textContent='#fly,#fly2,#fly3,#fly4,#fly5,.fgly,[id^="fg-"]{z-index:95!important}.fgtear{z-index:94!important}';document.head.appendChild(q)}
 /*TOOLS-END*/
 })();
 </script>
