@@ -13690,9 +13690,6 @@ async function exportSel(L,o){const u=uni(L),box={x:Math.floor(u.x),y:Math.floor
   if(o.fmt==='svg'){fileDownload(new Blob([svg],{type:'image/svg+xml'}),nm+'.svg');msg('Exported '+nm+'.svg');return}
   const mime={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[o.fmt]||'image/png',ext=mime==='image/jpeg'?'jpg':mime.split('/')[1],r=await raster(svg,box.w,box.h,o.ppi/72,mime,o.bg==='white'?'#ffffff':null,o.q/100);fileDownload(r.blob,nm+'.'+ext);msg('Exported '+nm+'.'+ext+' ('+r.c.width+' × '+r.c.height+' px)')}
 window.exportAsDlg=exportAsDlg;
-/* the old PNG export drew every artboard into 1600 x 1200 - a stretched picture for any other shape: now the artboard's own proportions at 2x */
-window.fileExportPNG=()=>{const A=AB();raster(svgFor(null,null,ABI),A.w,A.h,2,'image/png',null).then(r=>{fileDownload(r.blob,base()+'.png');msg('Exported '+base()+'.png ('+r.c.width+' × '+r.c.height+' px)')}).catch(e=>msg('PNG export failed: '+e.message))};
-try{fileExportPNG=window.fileExportPNG}catch(_){}
 /* ---------- File Info ---------- */
 function fileInfo(){const I=(window.DOCMETA&&window.DOCMETA.info)||{},f=(k,t,ta)=>'<label>'+t+(ta?'<textarea data-k="'+k+'" rows="3">'+esc(I[k])+'</textarea>':'<input data-k="'+k+'" value="'+esc(I[k])+'">')+'</label>';
   dkModal('File Info',f('title','Document Title')+f('author','Author')+f('desc','Description',1)+f('keys','Keywords (comma separated)')+f('copy','Copyright Notice'),[{t:'Cancel',c:1},{t:'OK',p:1,f:b=>{const info={};b.querySelectorAll('[data-k]').forEach(i=>{if(i.value.trim())info[i.dataset.k]=i.value.trim()});
@@ -13793,7 +13790,7 @@ const sep={sep:1},M=window.MENUS;const find=(L,t)=>L.findIndex(it=>it&&it.t===t)
 const wrap=(name,fn)=>{const m=M&&M.find(x=>x[0]===name);if(!m)return;const f=m[1];m[1]=()=>{const L=f();try{fn(L)}catch(e){console.error(e)}return L}};
 wrap('File',L=>{const i=find(L,'Open…');if(i>=0)L.splice(i+1,0,{t:'Open Recent Files',sub:()=>{const R=RECENTL();return R.length?R.map((r,k)=>({t:r.n+'  ·  '+new Date(r.t).toLocaleString(),f:()=>window.recentOpen&&window.recentOpen(k)})).concat([sep,{t:'Clear Recent Files',f:()=>window.recentClear&&window.recentClear()}]):[{t:'No recent files',en:()=>false,f:()=>{}}]}});
   const sv=find(L,'Save a Copy…');if(sv>=0)L.splice(sv+1,0,{t:'Revert',f:revert,en:()=>!!REVERT&&hi!==SAVEDHI});
-  const a=find(L,'Export As SVG…'),b=find(L,'Export As PNG…');const ex={t:'Export',sub:()=>[{t:'Export for Screens…',k:'Ctrl+Alt+E',f:()=>DK.open('assetexport')},{t:'Export As…',f:()=>exportAsDlg(false),en:()=>objs.length>0},{t:'Export Selection…',f:()=>exportAsDlg(true),en:()=>S().length>0},sep,{t:'Quick SVG',f:()=>fileExportSVG(),en:()=>objs.length>0},{t:'Quick PNG (2x)',f:()=>window.fileExportPNG(),en:()=>objs.length>0}]};
+  const a=find(L,'Export As SVG…'),b=find(L,'Export As PNG…');const ex={t:'Export',sub:()=>[{t:'Export for Screens…',k:'Ctrl+Alt+E',f:()=>DK.open('assetexport')},{t:'Export As…',f:()=>exportAsDlg(false),en:()=>objs.length>0},{t:'Export Selection…',f:()=>exportAsDlg(true),en:()=>S().length>0},sep,{t:'SVG',f:()=>fileExportSVG(),en:()=>objs.length>0},{t:'PNG…',f:()=>fileExportPNG(),en:()=>objs.length>0}]};
   if(a>=0){L.splice(a,b===a+1?2:1,ex)}else L.push(ex);
   const ds=find(L,'Document Setup…');if(ds>=0)L.splice(ds,0,{t:'File Info…',k:'Ctrl+Alt+Shift+I',f:fileInfo})});
 wrap('Edit',L=>{const p=find(L,'Paste in Place');if(p>=0)L.splice(p+1,0,{t:'Paste on All Artboards',k:'Ctrl+Alt+Shift+V',f:pasteAll,en:()=>!!CLIP&&ARTS.length>0});

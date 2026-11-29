@@ -14,7 +14,6 @@ ok('Export As PNG 2x: exactly twice the artboard (400 x 250 -> 800 x 500), not s
 ok('Export As JPEG gives a JPEG',ex.jpg==='image/jpeg',ex);ok('Export As PDF: a valid PDF, page = artboard, image inside, every object where the index says',ex.pdf.head&&ex.pdf.box&&ex.pdf.eof&&ex.pdf.objOk&&ex.pdf.jpeg,ex.pdf);
 const es=await pg.evaluate(async()=>{const o=add('<ellipse cx="300" cy="150" rx="40" ry="30" fill="#1971c2"/>');sel=new Set([o]);__dl=[];await MX.exportSel([o],{fmt:'png',ppi:144,bg:'transparent',q:90});const b=await createImageBitmap(__dl[0].b);return[b.width,b.height,__dl[0].n]});
 ok('Export Selection: only the selection, at its own size (80 x 60 at 2x -> 160 x 120)',es[0]===160&&es[1]===120&&/selection/.test(es[2]),es);
-ok('the old quick PNG export keeps the artboard proportions (it was always 1600 x 1200)',await pg.evaluate(async()=>{__dl=[];fileExportPNG();await new Promise(r=>setTimeout(r,800));const b=await createImageBitmap(__dl[0].b);return b.width===800&&b.height===500}));
 /* ---- File Info ---- */
 ok('File Info is saved with the document and written into the SVG',await pg.evaluate(()=>{window.docMeta?docMeta({...(window.DOCMETA||{}),info:{title:'Logo X',author:'Masar'}}):0;if(window.DOCMETA)DOCMETA.info={title:'Logo X',author:'Masar'};const s=fileSVGString();return/<title>Logo X<\/title>/.test(s)&&/<dc:creator>Masar<\/dc:creator>/.test(s)&&JSON.parse(docJSON()).meta.info.title==='Logo X'}));
 /* ---- Revert + Open Recent ---- */

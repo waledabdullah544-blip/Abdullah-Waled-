@@ -924,7 +924,7 @@ The owner's photos came from an old demo file (gold selection points), so every 
   - Export ▸ Export for Screens / Export As… (PNG/JPEG/WebP/SVG/PDF، 72–300 ppi، الحالي أو كل الـ artboards، خلفية شفافة/بيضا، جودة) / Export Selection… / Quick SVG / Quick PNG.
   - File Info… (بيتحفظ مع الملف وبيتكتب في الـ SVG كـ title/desc/metadata).
   - **PDF:** صفحة لكل artboard، مكتوب في المتصفح من غير أي مكتبة (صفر تكلفة)، لكنه صورة عالية الدقة مش فيكتور.
-  - **إصلاح:** الـ PNG القديم كان دايماً 1600×1200 → كل artboard مش 4:3 كان بيتمط. بقى بنسبته الحقيقية.
+  - (تصحيح: كنت قايل إن الـ PNG القديم بيتمط 1600×1200؛ الكلام ده غلط، الدالة دي كانت اتبدّلت قبل كده بـ dialog بيحترم مقاس الـ artboard، والـ dialog رجع زي ما هو.)
 - **Edit:**
   - Paste on All Artboards.
   - Edit Colors ▸ Blend Front to Back / Horizontally / Vertically، Adjust Color Balance…، Convert to Grayscale، Invert Colors، Saturate… (بيغيروا الـ fill والـ stroke والـ gradients).
