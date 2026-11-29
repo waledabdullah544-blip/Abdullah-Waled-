@@ -7722,7 +7722,9 @@ function lyApply(){objs.forEach(o=>{const l=lyBy(o.ly);o.ll=l&&lyLck(l)?1:0;o.g.
   set('data-lytpl',l&&lyTpl(l));set('data-lyol',l&&lyOl(l));const d=l?lyDim(l):null;set('data-lydim',d!=null);if(d!=null)o.g.style.setProperty('--lydim',d/100);else if(o.g.style.getPropertyValue('--lydim'))o.g.style.removeProperty('--lydim')})}
 function lyNorm(){LAYERS.forEach(l=>{if(l.par&&!lyBy(l.par))l.par=0});if(!lyBy(LAYACT))LAYACT=LAYERS[0].id;
   const m0=lyOwn(),s=lyOrder();
-  if(s.length!==objs.length||s.some((o,i)=>o!==objs[i])){objs=s;layer.replaceChildren(...objs.map(o=>o.g))}
+  if(s.length!==objs.length||s.some((o,i)=>o!==objs[i]))objs=s;
+  /* build 297: the drawing order always follows the list - a drop in the Layers panel reorders objs first, so comparing objs alone left the canvas in the old stacking */
+  {const K=layer.children;if(K.length!==objs.length||objs.some((o,i)=>K[i]!==o.g))layer.replaceChildren(...objs.map(o=>o.g))}
   LAYERS.forEach(l=>{const O=m0.get(l.id)||[];LAYERS.filter(k=>k.par===l.id).forEach(k=>{k.un=k.at>0&&O[k.at-1]?oid(O[k.at-1]):null;k.ua=O[k.at]?oid(O[k.at]):null})});
   lyApply()}
 function lyFollow(){if(!sel.size)return;const o=[...sel].find(x=>x.ly&&lyBy(x.ly));if(o&&LAYACT!==o.ly)LAYACT=o.ly}
@@ -7988,6 +7990,7 @@ P.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button,i
   lyDrag={k:row.dataset.k,id:+row.dataset.id,sx:e.clientX,sy:e.clientY,on:false}});
 document.addEventListener('pointermove',e=>{if(!lyDrag)return;
   if(!lyDrag.on){if(Math.hypot(e.clientX-lyDrag.sx,e.clientY-lyDrag.sy)<5)return;lyDrag.on=true;document.body.classList.add('lydragging')}
+  {const r=LS.getBoundingClientRect();if(e.clientY<r.top+24)LS.scrollTop-=12;else if(e.clientY>r.bottom-24)LS.scrollTop+=12}/* build 297: the list scrolls when a drag reaches its top or bottom edge */
   const t=document.elementFromPoint(e.clientX,e.clientY),row=t&&t.closest&&t.closest('#lyl .lyr'),ind=P.querySelector('#lyind');lyDrag.t=null;ind.style.display='none';LS.querySelectorAll('.dropi').forEach(x=>x.classList.remove('dropi'));
   if(!row||row.dataset.k==='C')return;const r=row.getBoundingClientRect(),f=(e.clientY-r.top)/r.height,tk=row.dataset.k,tid=+row.dataset.id;
   if(tk==='L'&&lyDrag.k==='L'&&tid!==lyDrag.id){let q=lyBy(tid),bad=false;while(q){if(q.id===lyDrag.id)bad=true;q=lyBy(q.par)}if(bad)return}
