@@ -13022,6 +13022,23 @@ window.tedTextOp=async function(op){const E=ted_s;if(!E)return;ted.focus();if(E.
     t=t.replace(/\r\n?/g,'\n');ted.focus();ted.setSelectionRange(a,b);if(TRN)TRN.pending=!!(TRN.text===t);if(t)document.execCommand('insertText',false,t);else if(a<b)document.execCommand('delete')}};
 /* a right-button press on the canvas while typing only opens the type menu: it never ends the text or starts a new one */
 addEventListener('pointerdown',e=>{if(e.button===2&&ted_s&&cv.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}},true);
+/* build 297: every pop-up window can be moved by its title bar (Illustrator): the Stroke / Transparency / Appearance pop-ups from the Properties panel, every dialog,
+   Character, Paragraph, Tabs, Find and Replace, the swatch pop-ups. Press anywhere in the top strip that is not a button or a field and drag; it stays on screen. */
+(()=>{const BOX='#prpop,.fxb,#chp,#pap,#frp,#swp,#swlib,#tbed,#tbpanel,#gspop,#stPk,#dlg';
+  {const st=document.createElement('style');st.textContent='#prpop>.pph,.fxb>b{cursor:move}.popdrag,.popdrag *{cursor:move!important;user-select:none!important}';document.head.appendChild(st)}
+  let D=null;
+  addEventListener('pointerdown',e=>{if(e.button!==0||!e.target.closest)return;const t=e.target,box=t.closest(BOX);if(!box)return;
+    if(t.closest('input,select,textarea,button,a,label,canvas,svg,[contenteditable="true"],.swc,.sw,[draggable="true"]'))return;
+    const r=box.getBoundingClientRect(),head=box.querySelector(':scope>.pph,:scope>b'),hb=head?head.getBoundingClientRect().bottom:r.top+28;if(e.clientY>Math.max(hb,r.top+10))return;
+    e.preventDefault();const cs=getComputedStyle(box),fixed=cs.position==='fixed';
+    if(fixed){box.style.left=r.left+'px';box.style.top=r.top+'px';box.style.right='auto';box.style.bottom='auto';box.style.transform='none';box.style.margin='0'}
+    D={box,fixed,sx:e.clientX,sy:e.clientY,x0:r.left,y0:r.top,w:r.width,h:r.height,tx:box.__tx||0,ty:box.__ty||0};document.body.classList.add('popdrag')},true);
+  addEventListener('pointermove',e=>{if(!D)return;let dx=e.clientX-D.sx,dy=e.clientY-D.sy;
+    /* keep at least 60 px of the window (and all of its title bar) on screen */
+    const nx=Math.max(60-D.w,Math.min(innerWidth-60,D.x0+dx)),ny=Math.max(0,Math.min(innerHeight-30,D.y0+dy));dx=nx-D.x0;dy=ny-D.y0;
+    if(D.fixed){D.box.style.left=nx+'px';D.box.style.top=ny+'px'}else{D.box.__tx=D.tx+dx;D.box.__ty=D.ty+dy;D.box.style.transform='translate('+D.box.__tx+'px,'+D.box.__ty+'px)'}},true);
+  addEventListener('pointerup',()=>{if(!D)return;D=null;document.body.classList.remove('popdrag')},true);
+})();
 /*TOOLS-END*/
 })();
 </script>

@@ -770,3 +770,22 @@ The owner: "the overlaps are not accurate, it does not read the intersections ri
   - nothing is covered twice.
 - Mouse hover at 844 points over shapes drawn with the real tools (ellipse, star, polygon, rectangle, rounded rectangle) at zoom 50 / 100 / 250 %: the highlighted region always contains the pointer, and nothing is highlighted outside the shapes.
 - Tests: tests/sbd5.js (ground truth). tests/sbd4.js updated: the far rectangle stays a `rect`, it is not even converted while hovering.
+
+## build 297 — blue selection, text inside shapes, Layers drag, movable pop-ups
+- **Selection colour = Illustrator:**
+  - paths, the bounding box and anchors use the layer colour; layer 1 is Light Blue #4F80FF (it was grey lines with gold points);
+  - bounding-box handles are white squares with a blue edge;
+  - selected anchors are solid blue, unselected ones white with a blue edge;
+  - each new layer takes the next Illustrator layer colour;
+  - documents saved with the old grey layer colour show blue.
+- **Area type in shapes:** the free width of a line is now taken over the whole line band at every corner of the shape inside it. Before, it used 4 fixed heights, so a star arm or a hexagon side could narrow between them.
+  - Checked letter by letter in a star, a hexagon, an ellipse and a large star, at 12, 16, 20 and 26 pt, in Latin and Arabic: 0 letters outside, except 1 Arabic letter in 124 at the star's tip.
+  - The overflowing text in the owner's photo matches the Windows measuring bug fixed in build 292.
+- **Layers panel drag:** after a drop the panel order changed but the canvas kept the old stacking, because `lyNorm` only re-ordered the drawing when `objs` differed from the layer order, and the drop handler had already re-ordered `objs`.
+  - The drawing order now always follows the list.
+  - The list scrolls when a drag reaches its edge.
+  - Test: tests/lydrag.js (layer above layer, object between objects of another layer, object onto a layer row, undo).
+- **Movable pop-ups and dialogs:** the Stroke / Transparency / Appearance pop-ups from Properties, every dialog, Character, Paragraph, Tabs, Find and Replace, and the swatch pop-ups all move by their title bar.
+  - They always stay reachable on screen.
+  - Fields and buttons in the title area keep working.
+  - Test: tests/popdrag.js.
