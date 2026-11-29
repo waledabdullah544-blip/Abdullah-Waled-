@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 304</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 305</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -743,9 +743,17 @@ function finishPen(close){
 const OID=new WeakMap();let oc=0;const oid=o=>{if(!OID.has(o))OID.set(o,++oc);return OID.get(o)};
 const W=(ob,x,y)=>[x*ob.m.sx+ob.m.tx,y*ob.m.sy+ob.m.ty];
 const KEY=(ob,pi,si,k)=>`${oid(ob)}|${pi}|${si}|${k}`;
+/* an SVG arc -> cubic pieces [c1x,c1y,c2x,c2y,x,y] (one per quarter turn at most: within 0.03% of the true ellipse) */
+function arcCubics(x1,y1,rx,ry,phi,fa,fs,x2,y2){const cp=Math.cos(phi),sp=Math.sin(phi),dx=(x1-x2)/2,dy=(y1-y2)/2,x1p=cp*dx+sp*dy,y1p=-sp*dx+cp*dy,lam=x1p*x1p/(rx*rx)+y1p*y1p/(ry*ry);if(lam>1){const k=Math.sqrt(lam);rx*=k;ry*=k}
+  const num=rx*rx*ry*ry-rx*rx*y1p*y1p-ry*ry*x1p*x1p,den=rx*rx*y1p*y1p+ry*ry*x1p*x1p;let co=den?Math.sqrt(Math.max(0,num/den)):0;if(+fa===+fs)co=-co;
+  const cxp=co*rx*y1p/ry,cyp=-co*ry*x1p/rx,cx=cp*cxp-sp*cyp+(x1+x2)/2,cy=sp*cxp+cp*cyp+(y1+y2)/2,ang=(ux,uy,vx,vy)=>Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy);
+  const t1=ang(1,0,(x1p-cxp)/rx,(y1p-cyp)/ry);let dt=ang((x1p-cxp)/rx,(y1p-cyp)/ry,(-x1p-cxp)/rx,(-y1p-cyp)/ry);if(!+fs&&dt>0)dt-=2*Math.PI;else if(+fs&&dt<0)dt+=2*Math.PI;
+  const n=Math.max(1,Math.ceil(Math.abs(dt)/(Math.PI/2)-1e-9)),d=dt/n,k=4/3*Math.tan(d/4),Pt=t=>[cx+rx*Math.cos(t)*cp-ry*Math.sin(t)*sp,cy+rx*Math.cos(t)*sp+ry*Math.sin(t)*cp],Dv=t=>[-rx*Math.sin(t)*cp-ry*Math.cos(t)*sp,-rx*Math.sin(t)*sp+ry*Math.cos(t)*cp],out=[];
+  for(let i=0;i<n;i++){const a=t1+i*d,b=a+d,pa=Pt(a),pb=i===n-1?[x2,y2]:Pt(b),da=Dv(a),db=Dv(b);out.push([pa[0]+k*da[0],pa[1]+k*da[1],pb[0]-k*db[0],pb[1]-k*db[1],pb[0],pb[1]])}return out}
 function parseD(d){
   const T=d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/g)||[];let i=0,cmd='',cx=0,cy=0,sx=0,sy=0,cur=null;const S=[];
-  const num=()=>parseFloat(T[i++]),P=(x,y)=>({x,y,i:null,o:null});
+  const num=()=>parseFloat(T[i++]),P=(x,y)=>({x,y,i:null,o:null});let lc=null,lq=null;
+  /* a cubic piece from the last point L; remembers its second handle for S */const cub=(L,a)=>{L.o=(a[0]===L.x&&a[1]===L.y)?null:[a[0],a[1]];const q=P(a[4],a[5]);q.i=(a[2]===a[4]&&a[3]===a[5])?null:[a[2],a[3]];cur.pts.push(q);cx=a[4];cy=a[5];lc=[a[2],a[3]]};
   while(i<T.length){
     if(/[a-zA-Z]/.test(T[i]))cmd=T[i++];else if(cmd==='M')cmd='L';else if(cmd==='m')cmd='l';
     const rel=cmd===cmd.toLowerCase(),C=cmd.toUpperCase();
@@ -753,10 +761,17 @@ function parseD(d){
     if(C==='M'){let x=num(),y=num();if(rel){x+=cx;y+=cy}cur={pts:[P(x,y)],closed:false};S.push(cur);cx=sx=x;cy=sy=y;continue}
     if(!cur){cur={pts:[P(cx,cy)],closed:false};S.push(cur)}
     const L=cur.pts[cur.pts.length-1];
-    if(C==='L'){let x=num(),y=num();if(rel){x+=cx;y+=cy}cur.pts.push(P(x,y));cx=x;cy=y}
-    else if(C==='H'){let x=num();if(rel)x+=cx;cur.pts.push(P(x,cy));cx=x}
-    else if(C==='V'){let y=num();if(rel)y+=cy;cur.pts.push(P(cx,y));cy=y}
-    else if(C==='C'){let a=[num(),num(),num(),num(),num(),num()];if(rel)a=a.map((v,k)=>v+(k%2?cy:cx));L.o=(a[0]===L.x&&a[1]===L.y)?null:[a[0],a[1]];const q=P(a[4],a[5]);q.i=(a[2]===a[4]&&a[3]===a[5])?null:[a[2],a[3]];cur.pts.push(q);cx=a[4];cy=a[5]}
+    if(C==='L'){let x=num(),y=num();if(rel){x+=cx;y+=cy}cur.pts.push(P(x,y));cx=x;cy=y;lc=lq=null}
+    else if(C==='H'){let x=num();if(rel)x+=cx;cur.pts.push(P(x,cy));cx=x;lc=lq=null}
+    else if(C==='V'){let y=num();if(rel)y+=cy;cur.pts.push(P(cx,y));cy=y;lc=lq=null}
+    else if(C==='C'){let a=[num(),num(),num(),num(),num(),num()];if(rel)a=a.map((v,k)=>v+(k%2?cy:cx));cub(L,a);lq=null}
+    /* build 305: the other SVG commands (imported files are full of them) become exact cubic pieces - before, one S / Q / T / A made the whole path unreadable:
+       no editing, no area type, no Shape Builder */
+    else if(C==='S'){let a=[num(),num(),num(),num()];if(rel)a=a.map((v,k)=>v+(k%2?cy:cx));const c1=lc?[2*cx-lc[0],2*cy-lc[1]]:[cx,cy];cub(L,[c1[0],c1[1],a[0],a[1],a[2],a[3]]);lq=null}
+    else if(C==='Q'||C==='T'){let q,e;if(C==='Q'){const a=[num(),num(),num(),num()].map((v,k)=>rel?v+(k%2?cy:cx):v);q=[a[0],a[1]];e=[a[2],a[3]]}else{let x=num(),y=num();if(rel){x+=cx;y+=cy}q=lq?[2*cx-lq[0],2*cy-lq[1]]:[cx,cy];e=[x,y]}
+      cub(L,[cx+2/3*(q[0]-cx),cy+2/3*(q[1]-cy),e[0]+2/3*(q[0]-e[0]),e[1]+2/3*(q[1]-e[1]),e[0],e[1]]);lq=q;lc=null}
+    else if(C==='A'){let rx=Math.abs(num()),ry=Math.abs(num()),ph=num()*Math.PI/180,fa=num(),fs=num(),x=num(),y=num();if(rel){x+=cx;y+=cy}
+      if(!rx||!ry||(x===cx&&y===cy)){cur.pts.push(P(x,y));cx=x;cy=y}else{let last=L;arcCubics(cx,cy,rx,ry,ph,fa,fs,x,y).forEach(a=>{cub(last,a);last=cur.pts[cur.pts.length-1]})}lq=lc=null}
     else return null;
   }
   return S.length?S:null}
