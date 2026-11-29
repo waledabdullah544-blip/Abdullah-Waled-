@@ -11562,6 +11562,10 @@ function finishKnife2(raw,straight,shift){
     if(n>4)cut=R.map((q,i)=>{if(i===0||i===n-1)return q;let sx=0,sy=0,sw=0;for(let j=i;j>=0&&cum[i]-cum[j]<=W;j--){const w=1-(cum[i]-cum[j])/W;sx+=R[j][0]*w;sy+=R[j][1]*w;sw+=w}for(let j=i+1;j<n&&cum[j]-cum[i]<=W;j++){const w=1-(cum[j]-cum[i])/W;sx+=R[j][0]*w;sy+=R[j][1]*w;sw+=w}return[sx/sw,sy/sw]});
     cut=rdp(cut,.35/z)}
   if(cut.length<2)return;
+  /* build 305: the freehand cut becomes smooth Bezier curves (the Pencil's own fitting) and the pieces take those curves as their new edge -
+     before, the edge was the stroke itself as dozens of short straight lines (a jagged cut) */
+  let cutS=null;if(!straight&&raw.length>4){try{const N=pencilFit(raw,2.5);if(N&&N.length>=2){cutS=[];for(let k=0;k+1<N.length;k++){const a=N[k],b=N[k+1];cutS.push({c:[[a.x,a.y],a.o||[a.x,a.y],b.i||[b.x,b.y],[b.x,b.y]],cv:!!(a.o||b.i)})}
+    const fl=[];cutS.forEach((g,k)=>{const m=g.cv?segN(g.c,1.5):1;for(let j=0;j<m;j++){const q=bzP(g.c,j/m);fl.push([q[0],q[1]])}});const e=cutS[cutS.length-1].c[3];fl.push([e[0],e[1]]);cut=fl}}catch(_){cutS=null}}
   const xs=cut.map(q=>q[0]),ys=cut.map(q=>q[1]),bx=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
   const cand=(sel.size?[...sel]:objs).filter(o=>{const r=wbox(o);return r.x<=bx[2]&&r.x+r.w>=bx[0]&&r.y<=bx[3]&&r.y+r.h>=bx[1]&&objs.includes(o)&&!o.lk&&o.g.style.display!=='none'});
   const newSel=[];let changed=false;
@@ -11572,7 +11576,8 @@ function finishKnife2(raw,straight,shift){
     let hit=false;for(let i=0;i+1<cut.length&&!hit;i++)hit=segHits(cut[i],cut[i+1],F);if(!hit)return;
     /* build 299: the cut goes through the same planar arrangement as Shape Builder's cutting lines - every piece the knife fully separates is exact,
        whatever the shape of the stroke (the old way closed one side of the cut with rays to a far frame and failed on some smooth strokes) */
-    const cutRing={pts:cut.map((q,i)=>[q[0],q[1],i]),S:cut.slice(0,-1).map((q,i)=>({c:[q,q,cut[i+1],cut[i+1]],cv:false})),cnt:cut.length-1,open:true};
+    const cutRing=cutS?(()=>{const pts=[];cutS.forEach((g,k)=>{const m=g.cv?segN(g.c,1.5):1;for(let j=0;j<m;j++){const q=bzP(g.c,j/m);pts.push([q[0],q[1],k+j/m])}});const e=cutS[cutS.length-1].c[3];pts.push([e[0],e[1],cutS.length]);return{pts,S:cutS,cnt:cutS.length,open:true}})()
+      :{pts:cut.map((q,i)=>[q[0],q[1],i]),S:cut.slice(0,-1).map((q,i)=>({c:[q,q,cut[i+1],cut[i+1]],cv:false})),cnt:cut.length-1,open:true};
     const parts=boolArrange([F],[cutRing],0).faces.map(f=>f.F).filter(P=>!boolEmpty(P));if(parts.length<2)return;
     changed=true;const at=objs.indexOf(ob);
     parts.forEach((P,j)=>{const g=ob.g.cloneNode(true);const o2={g,bb:ob.bb,m:{sx:1,sy:1,tx:0,ty:0},ly:ob.ly};g.__o=o2;objs.splice(at+1+j,0,o2);layer.insertBefore(g,ob.g.nextSibling);boolApply(o2,P,ob);newSel.push(o2)});
