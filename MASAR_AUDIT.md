@@ -750,3 +750,23 @@ The owner's photo: the Artboard tool's top bar showed only the word "Artboard", 
 - A click on an artboard no longer rebuilds the artboard drawing under the pointer (the browser then sent no click, so a double-click never opened Artboard Options).
 - **Shape Builder look:** no bounding box (the shapes show their paths only, as with Rotate / Scale); delete mode (Alt) uses the same grey highlight, only the cursor shows the minus; the drag path is a thin dark line with a white halo instead of red.
 - Tests: tests/abtool2.js (15 checks); tests/ma.js, _abt.js, abbar.js, sbd*.js pass.
+
+## build 296 — Shape Builder reads every shape exactly as it is drawn (ground truth)
+The owner: "the overlaps are not accurate, it does not read the intersections right". The old checks compared the regions with the tool's OWN reading of the shapes, so a wrong reading could never fail. The new checks ask the browser itself (`isPointInFill` on the real drawn elements) at thousands of points, before and after every operation.
+- **Wrong readings found:**
+  - rounded rectangles: `rx` / `ry` ignored, read with square corners;
+  - any `transform` on an element, rotated rect or ellipse from SVG files and templates: ignored;
+  - path arcs `A` / `a`: misread, half the area lost;
+  - `Q` / `T` curves: misread;
+  - a figure-8 path (lobes that cancel in signed area): read as empty.
+- **New reader `geoFlat`:**
+  - parses every path command (absolute and relative), rounded rects, circles, ellipses, polygons, polylines and lines;
+  - maps every point through the element's own screen matrix, so object, group and element transforms are all included;
+  - all 8 hard cases now match the browser.
+- Shape Builder no longer converts shapes in the document while you hover; before, a live rectangle silently became a path just by moving over it.
+- After split / merge / delete / merge-all on 5 shape sets (20 operations), what is really drawn is exact:
+  - no lost area;
+  - deleted regions are empty;
+  - nothing is covered twice.
+- Mouse hover at 844 points over shapes drawn with the real tools (ellipse, star, polygon, rectangle, rounded rectangle) at zoom 50 / 100 / 250 %: the highlighted region always contains the pointer, and nothing is highlighted outside the shapes.
+- Tests: tests/sbd5.js (ground truth). tests/sbd4.js updated: the far rectangle stays a `rect`, it is not even converted while hovering.

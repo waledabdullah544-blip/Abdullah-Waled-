@@ -47,10 +47,10 @@ ok('merging regions leaves a selected stroke-only line alone',ln.line,ln);
 // shapes that nothing happened to are left exactly as they were
 const un=await pg.evaluate(()=>{objs.slice().forEach(o=>o.g.remove());objs=[];
   const A=add('<rect x="100" y="100" width="100" height="100" fill="#c33"/>'),B=add('<rect x="150" y="120" width="100" height="100" fill="#33c"/>'),F=add('<rect x="300" y="100" width="40" height="40" fill="#3c3"/>'),T=add('<rect x="170" y="140" width="30" height="30" fill="#fc0"/>');
-  sel=new Set(objs);setTool('sbd');const fs=SBX.cache().faces,fe=F.g.firstElementChild,te=T.g.firstElementChild,d0=fe.getAttribute('d');
+  const fe=F.g.firstElementChild,te=T.g.firstElementChild,h0=fe.outerHTML;sel=new Set(objs);setTool('sbd');const fs=SBX.cache().faces;
   const lens=fs.find(f=>f.src===B&&f.sig.length===2&&f.sig.includes(0)&&f.sig.includes(1));SBX.apply('del',[lens]);
-  return{n:objs.length,farSame:F.g.firstElementChild===fe&&fe.getAttribute('d')===d0&&fe.hasAttribute('data-shape'),topSame:T.g.firstElementChild===te}});
-ok('deleting a region leaves unrelated shapes untouched (same element, still a live shape)',un.farSame&&un.topSame&&un.n===4,un);
+  return{n:objs.length,farSame:F.g.firstElementChild===fe&&fe.outerHTML===h0&&fe.tagName==='rect',topSame:T.g.firstElementChild===te}});
+ok('deleting a region leaves unrelated shapes untouched (same element, still a live rectangle, not even converted while hovering)',un.farSame&&un.topSame&&un.n===4,un);
 // by mouse: merge left+overlap, undo, redo, click-separate, alt-delete
 await pg.evaluate(()=>{z=1;view();objs.slice().forEach(o=>o.g.remove());objs=[];add('<rect x="100" y="100" width="100" height="100" fill="#cc3333" stroke="#000" stroke-width="2"/>');add('<rect x="150" y="100" width="100" height="100" fill="#3333cc" stroke="#000" stroke-width="2"/>');sel=new Set(objs);commit();draw();setTool('sbd')});
 const P=await pg.evaluate(()=>({px,py})),W=(x,y)=>[R.x+x+P.px,R.y+y+P.py];
