@@ -732,5 +732,10 @@ The owner: "Shape Builder makes wrong interventions, I want Illustrator's accura
 - `circle`, `polygon` and `polyline` (SVG imports) were ignored without any message; they count as shapes now.
 - Selecting only a group says "ungroup first (Ctrl+Shift+G) or enter the group" instead of "select the shapes first".
 - `boolOp` (Pathfinder, Knife, ...) also gets the collinear split and the 1e-6 probe; its loop rebuilding moved to `boolBuild` (shared, same behaviour).
-- Not done: a stroke-only open line used as a cutter, Gap Detection.
-- Test: tests/sbd4.js (23 checks). tests/sbd0.js area helper fixed (it ignored ellipses).
+- Not done: Alt+click on a line piece to delete it.
+- Test: tests/sbd4.js. tests/sbd0.js area helper fixed (it ignored ellipses).
+
+## build 294 — Shape Builder: cutting lines + Gap Detection
+- **Cutting lines.** An open path with no fill (a pen line, a Line segment, an SVG `<line>` / open polyline) divides the shapes it crosses, like Illustrator: a line across a circle gives 2 regions, two lines 4. A line that ends inside a shape does not divide it. The lines go into the same planar arrangement as extra edges. Merging joins regions across a line only when you drag over them; the pieces you did not use stay separate shapes (they only met across a line). The lines themselves are never changed or deleted and stay selected. An open path WITH a fill is still treated as closed (the "Consider Open Filled Paths as Closed" option).
+- **Gap Detection** (tool options): a line end that stops short of an edge by less than the gap length (Small 2 pt, Medium 4 pt, Large 12 pt, or Custom) is joined to it, so a line 3 pt short still divides at 4 pt but not at 2 pt.
+- Test: tests/sbd4.js (cutting lines, gaps, clicks on halves / quarters, Alt+click, merge by drag).

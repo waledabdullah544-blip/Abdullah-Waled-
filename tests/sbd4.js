@@ -54,11 +54,30 @@ ok('deleting a region leaves unrelated shapes untouched (same element, still a l
 // by mouse: merge left+overlap, undo, redo, click-separate, alt-delete
 await pg.evaluate(()=>{z=1;view();objs.slice().forEach(o=>o.g.remove());objs=[];add('<rect x="100" y="100" width="100" height="100" fill="#cc3333" stroke="#000" stroke-width="2"/>');add('<rect x="150" y="100" width="100" height="100" fill="#3333cc" stroke="#000" stroke-width="2"/>');sel=new Set(objs);commit();draw();setTool('sbd')});
 const P=await pg.evaluate(()=>({px,py})),W=(x,y)=>[R.x+x+P.px,R.y+y+P.py];
-const info=()=>pg.evaluate(()=>objs.map(o=>{const e=o.g.firstElementChild,b=wbox(o);return e.getAttribute('fill')+':'+[b.x,b.y,b.w,b.h].map(v=>Math.round(v)).join(',')}));
+const info=()=>pg.evaluate(()=>objs.map(o=>{const e=o.g.firstElementChild,b=wbox(o);return (e.getAttribute('fill')||'-')+':'+[b.x,b.y,b.w,b.h].map(v=>Math.round(v)).join(',')}));
 await M.move(...W(120,150));await M.down();await M.move(...W(160,150),{steps:6});await M.move(...W(185,150),{steps:4});await M.up();await pg.waitForTimeout(250);
 let a=await info();ok('dragging the left region and the overlap merges them with the first region\'s colour',a.length===2&&a.includes('#cc3333:100,100,100,100')&&a.includes('#3333cc:200,100,50,100'),a);
 await pg.keyboard.press('Control+z');await pg.waitForTimeout(150);a=await info();ok('undo gives the two original shapes',a.length===2&&a[0].startsWith('#cc3333:100,100,100,100')&&a[1].startsWith('#3333cc:150,100,100,100'),a);
 await pg.keyboard.press('Control+Shift+z');await pg.waitForTimeout(150);ok('redo repeats it',(await info()).length===2);await pg.keyboard.press('Control+z');await pg.waitForTimeout(150);
 await M.click(...W(175,150));await pg.waitForTimeout(250);a=await info();ok('clicking the overlap separates it: 3 shapes, the overlap takes the top shape\'s colour',a.length===3&&a.filter(x=>x.startsWith('#3333cc')).length===2,a);await pg.keyboard.press('Control+z');await pg.waitForTimeout(150);
 await pg.keyboard.down('Alt');await M.click(...W(175,150));await pg.keyboard.up('Alt');await pg.waitForTimeout(250);a=await info();ok('Alt+click deletes the overlap from both shapes',a.length===2&&a.includes('#cc3333:100,100,50,100')&&a.includes('#3333cc:200,100,50,100'),a);
+// cutting lines (open stroke-only paths divide the shapes they cross) and Gap Detection
+await pg.evaluate(()=>{z=1;view()});const P2=await pg.evaluate(()=>({px,py})),W2=(x,y)=>[R.x+x+P2.px,R.y+y+P2.py];
+const setup=m=>pg.evaluate(m=>{objs.slice().forEach(o=>o.g.remove());objs=[];m.forEach(x=>add(x));sel=new Set(objs);commit();draw();setTool('sbd')},m);
+const CC='<ellipse cx="200" cy="150" rx="60" ry="60" fill="#c33" stroke="#000" stroke-width="2"/>',H1='<path d="M100 150L300 150" fill="none" stroke="#000"/>',V1='<path d="M200 70L200 230" fill="none" stroke="#000"/>';
+const cnt=async(m,gap)=>pg.evaluate(([m,gap])=>{objs.slice().forEach(o=>o.g.remove());objs=[];m.forEach(x=>add(x));sel=new Set(objs);setTool('sbd');SBX.opt('gap',!!gap);SBX.opt('gapLen','custom');SBX.opt('gapCustom',gap||0);const c=SBX.cache();SBX.opt('gap',false);return{faces:c.faces.length,cuts:c.cuts.length}},[m,gap]);
+let c=await cnt([CC,H1]);ok('a line across a circle makes 2 regions',c.faces===2&&c.cuts===1,c);
+c=await cnt([CC,H1,V1]);ok('two lines make 4 regions',c.faces===4,c);
+c=await cnt([CC,'<path d="M180 150L230 150" fill="none" stroke="#000"/>']);ok('a line that ends inside the shape does not divide it',c.faces===1,c);
+c=await cnt([CC,'<line x1="100" y1="150" x2="300" y2="150" stroke="#000"/>']);ok('an SVG <line> cuts too',c.faces===2,c);
+const SH='<path d="M200 90L200 207" fill="none" stroke="#000"/>';
+c=await cnt([CC,SH],0);ok('a line stopping 3 pt short of the edge does not divide (Gap Detection off)',c.faces===1,c);
+c=await cnt([CC,SH],4);ok('Gap Detection 4 pt joins it to the edge: 2 regions',c.faces===2,c);
+c=await cnt([CC,SH],2);ok('Gap Detection 2 pt is too small for a 3 pt gap',c.faces===1,c);
+await setup([CC,H1]);await M.click(...W2(200,110));await pg.waitForTimeout(300);a=await info();
+ok('clicking one half separates it: 2 halves + the line, the line is untouched',a.length===3&&a.filter(x=>x.startsWith('#c33')).length===2&&a.some(x=>x.startsWith('none:100,150,200,0')),a);await pg.keyboard.press('Control+z');await pg.waitForTimeout(150);
+await setup([CC,H1,V1]);await M.click(...W2(170,120));await pg.waitForTimeout(300);a=await info();
+ok('clicking one quarter: the other three stay separate shapes (they only met across the lines)',a.filter(x=>x.startsWith('#c33')).length===4&&a.filter(x=>x.startsWith('none')).length===2,a);await pg.keyboard.press('Control+z');await pg.waitForTimeout(150);
+await pg.keyboard.down('Alt');await M.click(...W2(170,120));await pg.keyboard.up('Alt');await pg.waitForTimeout(300);a=await info();ok('Alt+click deletes one quarter',a.filter(x=>x.startsWith('#c33')).length===3,a);await pg.keyboard.press('Control+z');await pg.waitForTimeout(150);
+await M.move(...W2(170,120));await M.down();await M.move(...W2(230,120),{steps:8});await M.up();await pg.waitForTimeout(300);a=await info();ok('dragging across two quarters merges them (the lines stay)',a.some(x=>x.startsWith('#c33:140,90,120,60'))&&a.filter(x=>x.startsWith('#c33')).length===3&&a.filter(x=>x.startsWith('none')).length===2,a);
 console.log('errs',H.errs);console.log(bad?'FAILED '+bad:'ALL OK');await H.b.close()})();

@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 293</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 294</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -2815,9 +2815,16 @@ function boolInterior(F){const bx=boolBox(F),h=bx[3]-bx[1];let best=null,bw=-1;
   for(const t of[.5,.37,.63,.25,.75,.12,.88,.06,.94]){const y=bx[1]+h*t,xs=[];F.rings.forEach(r=>{const P=r.pts,n=P.length;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];if((a[1]>y)!==(b[1]>y))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]))}});xs.sort((p,q)=>p-q);
     for(let i=0;i+1<xs.length;i+=2){const w=xs[i+1]-xs[i];if(w>bw){bw=w;best=[(xs[i]+xs[i+1])/2,y]}}}
   return best}
-function boolArrange(FL){
-  const TOL=1e-3,ed=[];
+/* an open stroke-only path as a cutter: its flattened pieces, kept open */
+function boolLine(o){const f=liveFake(o),rings=[];eps(f).forEach(pe=>(getSP(pe)||[]).forEach(sp=>{if(sp.pts.length<2||sp.closed)return;const S=spSegs(f,sp),pts=[];S.forEach((g,k)=>{const m=g.cv?segN(g.c,1.5):1;for(let j=0;j<m;j++){const q=bzP(g.c,j/m);pts.push([q[0],q[1],k+j/m])}});const e=S[S.length-1].c[3];pts.push([e[0],e[1],S.length]);if(pts.length>=2)rings.push({pts,S,cnt:S.length,open:true})}));return rings}
+function boolArrange(FL,CL,gap){
+  CL=CL||[];const TOL=1e-3,ed=[];
   FL.forEach((F,si)=>F.rings.forEach(r=>{const P=r.pts,n=P.length;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];ed.push({si,r,a,b,sa:a[2],sb:i===n-1?r.cnt:b[2],x:[]})}}));
+  /* cutters (open lines) divide the regions they cross; the ends of a line that stop short of an edge by less than the gap length are joined to it (Gap Detection) */
+  CL.forEach(r=>{const P=r.pts;for(let i=0;i<P.length-1;i++)ed.push({si:-1,cut:1,r,a:P[i],b:P[i+1],sa:P[i][2],sb:P[i+1][2],x:[]})});
+  if(gap>TOL&&CL.length){const base=ed.slice();CL.forEach(r=>{[r.pts[0],r.pts[r.pts.length-1]].forEach(q=>{let bd=gap+1e-9,bp=null;
+    for(const e of base){if(e.r===r&&(e.a===q||e.b===q))continue;const dx=e.b[0]-e.a[0],dy=e.b[1]-e.a[1],l2=dx*dx+dy*dy;if(l2<1e-18)continue;const t=Math.max(0,Math.min(1,((q[0]-e.a[0])*dx+(q[1]-e.a[1])*dy)/l2)),px=e.a[0]+t*dx,py=e.a[1]+t*dy,d=Math.hypot(q[0]-px,q[1]-py);if(d<bd){bd=d;bp=[px,py,0]}}
+    if(bp&&bd>TOL){const br={pts:[[q[0],q[1],0],[bp[0],bp[1],1]],S:[{c:[[q[0],q[1]],[q[0],q[1]],[bp[0],bp[1]],[bp[0],bp[1]]],cv:false}],cnt:1,open:true};ed.push({si:-1,cut:1,r:br,a:br.pts[0],b:br.pts[1],sa:0,sb:1,x:[]})}})})}
   ed.forEach((e,i)=>{e.id=i;e.bb=[Math.min(e.a[0],e.b[0])-TOL,Math.min(e.a[1],e.b[1])-TOL,Math.max(e.a[0],e.b[0])+TOL,Math.max(e.a[1],e.b[1])+TOL]});
   const ord=ed.slice().sort((p,q)=>p.bb[0]-q.bb[0]);
   /* t along a-b when q lies within TOL of the segment (not at its ends), else null */
@@ -2829,15 +2836,15 @@ function boolArrange(FL){
     for(const q of[f.a,f.b]){const t=near(q,e.a,e.b);if(t!=null)e.x.push({t,P:q})}
     for(const q of[e.a,e.b]){const t=near(q,f.a,f.b);if(t!=null)f.x.push({t,P:q})}}}
   const subs=[];ed.forEach(e=>{const xs=e.x.sort((p,q)=>p.t-q.t);let pa=e.a,ta=0;const pr=t=>e.sa+(e.sb-e.sa)*t;
-    xs.forEach(x=>{if(x.t-ta<1e-9&&ta>0)return;subs.push({r:e.r,a:pa,b:x.P,sa:pr(ta),sb:pr(x.t)});pa=x.P;ta=x.t});
-    subs.push({r:e.r,a:pa,b:e.b,sa:pr(ta),sb:e.sb})});
+    xs.forEach(x=>{if(x.t-ta<1e-9&&ta>0)return;subs.push({r:e.r,a:pa,b:x.P,sa:pr(ta),sb:pr(x.t),cut:e.cut});pa=x.P;ta=x.t});
+    subs.push({r:e.r,a:pa,b:e.b,sa:pr(ta),sb:e.sb,cut:e.cut})});
   /* nodes: points closer than TOL are one node */
   const nodes=[],grid=new Map(),CS=TOL*4;
   const nid=q=>{const gx=Math.floor(q[0]/CS),gy=Math.floor(q[1]/CS);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const L=grid.get((gx+dx)+','+(gy+dy));if(L)for(const id of L){const n=nodes[id];if(Math.hypot(n[0]-q[0],n[1]-q[1])<=TOL)return id}}
     const id=nodes.length;nodes.push([q[0],q[1]]);const k=gx+','+gy;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(id);return id};
   /* one graph edge per pair of nodes (the same piece coming from two shapes is one edge); two half-edges each: 2i = u->v along the ring, 2i+1 = v->u */
   const E=[],emap=new Map();
-  subs.forEach(sb=>{const u=nid(sb.a),v=nid(sb.b);if(u===v)return;const k=u<v?u+'|'+v:v+'|'+u;if(emap.has(k))return;emap.set(k,E.length);E.push({u,v,e:{r:sb.r,a:nodes[u],b:nodes[v],sa:sb.sa,sb:sb.sb}})});
+  subs.forEach(sb=>{const u=nid(sb.a),v=nid(sb.b);if(u===v)return;const k=u<v?u+'|'+v:v+'|'+u;if(emap.has(k)){if(sb.cut)E[emap.get(k)].cut=1;return}emap.set(k,E.length);E.push({u,v,cut:sb.cut?1:0,e:{r:sb.r,a:nodes[u],b:nodes[v],sa:sb.sa,sb:sb.sb}})});
   const NH=E.length*2,tail=h=>h&1?E[h>>1].v:E[h>>1].u,head=h=>h&1?E[h>>1].u:E[h>>1].v;
   const out=nodes.map(()=>[]),ang=new Float64Array(NH);
   for(let h=0;h<NH;h++){const a=nodes[tail(h)],b=nodes[head(h)];ang[h]=Math.atan2(b[1]-a[1],b[0]-a[0]);out[tail(h)].push(h)}
@@ -2859,7 +2866,7 @@ function boolArrange(FL){
   const fof=h=>fo[cyc[h]];
   /* two cells with the same cover are one region: the line between them is only a crossing inside ONE shape (a compound path over itself) */
   const gp=FC.map((_,i)=>i),gf=i=>{while(gp[i]!==i){gp[i]=gp[gp[i]];i=gp[i]}return i};
-  for(let h=0;h<NH;h+=2){const l=fof(h),r=fof(h+1);if(l>=0&&r>=0&&l!==r&&FC[l].key&&FC[l].key===FC[r].key)gp[gf(l)]=gf(r)}
+  for(let h=0;h<NH;h+=2){const l=fof(h),r=fof(h+1);if(l>=0&&r>=0&&l!==r&&!E[h>>1].cut&&FC[l].key&&FC[l].key===FC[r].key)gp[gf(l)]=gf(r)}
   /* the outline of a set of cells: the half-edges with a chosen cell on the left and none on the right, chained */
   const union=set=>{const ids=new Set();[...set].forEach(f=>(f.ids||[f.id]).forEach(i=>ids.add(i)));const kept=[];for(let h=0;h<NH;h++){const l=fof(h),r=fof(h^1);if(l>=0&&ids.has(l)&&!(r>=0&&ids.has(r)))kept.push(h)}
     const isK=new Set(kept),used=new Set(),loops=[];
@@ -2868,7 +2875,12 @@ function boolArrange(FL){
     return boolBuild(loops,1e-4)};
   const groups=new Map();FC.forEach((fc,i)=>{if(!fc.key)return;const g=gf(i);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(i)});
   const faces=[];groups.forEach((ids,g)=>{const fc=FC[ids[0]],f={id:g,ids,sig:fc.sig},F=union([f]);if(!F.rings.length)return;f.F=F;f.q=boolInterior(F)||fc.q;faces.push(f)});
-  return{faces,union}}
+  /* a chosen set of faces split by the cutting lines: faces that touch across a line stay apart */
+  const hasCut=E.some(x=>x.cut);
+  const parts=set=>{const L=[...set];if(!hasCut||L.length<2)return[L];const fid=new Map();L.forEach((f,i)=>(f.ids||[f.id]).forEach(c=>fid.set(c,i)));const q=L.map((_,i)=>i),fq=i=>{while(q[i]!==i){q[i]=q[q[i]];i=q[i]}return i};
+    for(let i=0;i<E.length;i++){if(E[i].cut)continue;const l=fof(2*i),r=fof(2*i+1);if(fid.has(l)&&fid.has(r))q[fq(fid.get(l))]=fq(fid.get(r))}
+    const m=new Map();L.forEach((f,i)=>{const k=fq(i);if(!m.has(k))m.set(k,[]);m.get(k).push(f)});return[...m.values()]};
+  return{faces,union,parts}}
 const boolEmpty=F=>!F.rings.length;
 /* a face made of several separate areas becomes one face per area; holes stay with the area that contains them (Pathfinder > Divide) */
 function boolSplit(F){const R=F.rings,L=F.loops;if(!R||R.length<2||!L||L.length!==R.length)return[F];
@@ -9787,24 +9799,30 @@ addGroup({id:'wdBtn',lab:'Width and warp tools',t:['wt','wa','tw','pu','bo','sca
 
 
 /* ---------- Shape Builder (Shift+M) ---------- */
-const SBK='masar.sbd.v1',SBD={open:true,pick:'art',fill:true,hc:'#8C8C8C'};let SB={...SBD};try{Object.assign(SB,JSON.parse(localStorage.getItem(SBK)||'{}'))}catch(_){}
+const SBK='masar.sbd.v1',SBD={open:true,pick:'art',fill:true,hc:'#8C8C8C',gap:false,gapLen:'small',gapCustom:3};let SB={...SBD};try{Object.assign(SB,JSON.parse(localStorage.getItem(SBK)||'{}'))}catch(_){}
 const sbSave=()=>{try{localStorage.setItem(SBK,JSON.stringify(SB))}catch(_){}};
 let SBC=null;/* cached faces of the current selection */
 const sbArea=F=>Math.abs(F.rings.reduce((t,r)=>{const P=r.pts;let a=0;for(let k=0;k<P.length;k++){const q=P[(k+1)%P.length];a+=P[k][0]*q[1]-q[0]*P[k][1]}return t+a/2},0));
 const sbEmpty=F=>boolEmpty(F)||sbArea(F)<.05;
 function sbInterior(F){const bx=boolBox(F);for(let g=2;g<=12;g+=2)for(let a=1;a<g;a++)for(let c=1;c<g;c++){const q=[bx[0]+(bx[2]-bx[0])*a/g,bx[1]+(bx[3]-bx[1])*c/g];if(boolIn(q,F))return q}return[(bx[0]+bx[2])/2,(bx[1]+bx[3])/2]}
 /* build 293: circle / polygon / polyline (imported SVG) were silently ignored: they become plain paths, same look */
-function sbConv(o){o.g.querySelectorAll('circle,polygon,polyline').forEach(e=>{if(e.closest('defs,[data-clipmask]'))return;const a=n=>parseFloat(e.getAttribute(n)||0);let d='';
+function sbConv(o){o.g.querySelectorAll('circle,polygon,polyline,line').forEach(e=>{if(e.closest('defs,[data-clipmask]'))return;const a=n=>parseFloat(e.getAttribute(n)||0);let d='';
   if(e.tagName==='circle'){const cx=a('cx'),cy=a('cy'),r=a('r'),k=.5522847498*r;d=`M${r3(cx+r)} ${r3(cy)}C${r3(cx+r)} ${r3(cy+k)} ${r3(cx+k)} ${r3(cy+r)} ${r3(cx)} ${r3(cy+r)}C${r3(cx-k)} ${r3(cy+r)} ${r3(cx-r)} ${r3(cy+k)} ${r3(cx-r)} ${r3(cy)}C${r3(cx-r)} ${r3(cy-k)} ${r3(cx-k)} ${r3(cy-r)} ${r3(cx)} ${r3(cy-r)}C${r3(cx+k)} ${r3(cy-r)} ${r3(cx+r)} ${r3(cy-k)} ${r3(cx+r)} ${r3(cy)}Z`}
-  else{const v=(e.getAttribute('points')||'').trim().split(/[\s,]+/).map(Number).filter(n=>isFinite(n));if(v.length<6)return;d='M'+v[0]+' '+v[1];for(let i=2;i+1<v.length;i+=2)d+='L'+v[i]+' '+v[i+1];d+='Z'}
-  const pe=el('path',{d});[...e.attributes].forEach(at=>{if(!/^(cx|cy|r|points|d)$/.test(at.name))pe.setAttribute(at.name,at.value)});e.replaceWith(pe)})}
-const sbSrc=()=>[...sel].filter(o=>pick(o)&&!isGroup(o)&&!isText(o)&&o.g.querySelector('path,rect,ellipse,circle,polygon,polyline')&&(SB.open||eps(o).every(pe=>getSP(pe).every(sp=>sp.closed))));
-function sbFaces(L){const FL=[],own=[];
-  for(const o of L){sbConv(o);normalizeObj(o);ensurePath(o);const Fo=boolFlat(o);if(sbEmpty(Fo))continue;FL.push(Fo);own.push(o)}/* a shape with no area (a stroke-only line) is not part of the regions - and is left alone */
-  const A=FL.length?boolArrange(FL):{faces:[],union:()=>({rings:[],loops:[],rule:'evenodd'})};
-  const faces=A.faces.map(f=>({id:f.id,F:f.F,sig:f.sig,src:own[f.sig[f.sig.length-1]],box:boolBox(f.F),pt:f.q,d:spD((f.F.loops||[]).map(N=>({pts:N,closed:true})))}));
-  faces.union=A.union;faces.own=own;return faces}
-function sbCache(){const L=objs.filter(o=>sbSrc().includes(o)),key=L.map(o=>oid(o)).join()+'|'+hi+'|'+objs.length+'|'+SB.open;if(SBC&&SBC.key===key)return SBC;const faces=L.length?sbFaces(L):[];SBC={key,L,own:faces.own||[],faces};return SBC}
+  else if(e.tagName==='line')d=`M${a('x1')} ${a('y1')}L${a('x2')} ${a('y2')}`;
+  else{const v=(e.getAttribute('points')||'').trim().split(/[\s,]+/).map(Number).filter(n=>isFinite(n));if(v.length<(e.tagName==='polygon'?6:4))return;d='M'+v[0]+' '+v[1];for(let i=2;i+1<v.length;i+=2)d+='L'+v[i]+' '+v[i+1];if(e.tagName==='polygon'||getComputedStyle(e).fill!=='none')d+='Z'}
+  const pe=el('path',{d});[...e.attributes].forEach(at=>{if(!/^(cx|cy|r|points|d|x1|y1|x2|y2)$/.test(at.name))pe.setAttribute(at.name,at.value)});if(e.tagName==='line')pe.setAttribute('fill','none');e.replaceWith(pe)})}
+/* an open path with no fill is a cutting line (it divides the shapes it crosses); an open path WITH a fill is still treated as closed */
+const sbIsCut=o=>{const P=eps(o);if(!P.length)return false;if(!P.every(pe=>(getSP(pe)||[]).every(sp=>!sp.closed)))return false;const fe=fillables(o)[0];return!fe||fe.getAttribute('fill')==='none'||getComputedStyle(fe).fill==='none'};
+const sbSrc=()=>[...sel].filter(o=>pick(o)&&!isGroup(o)&&!isText(o)&&o.g.querySelector('path,rect,ellipse,circle,polygon,polyline,line')&&(SB.open||sbIsCut(o)||eps(o).every(pe=>getSP(pe).every(sp=>sp.closed))));
+function sbFaces(L){const FL=[],own=[],CL=[],cuts=[];
+  for(const o of L){sbConv(o);normalizeObj(o);ensurePath(o);
+    if(sbIsCut(o)){const R=boolLine(o);if(R.length){CL.push(...R);cuts.push(o)}continue}/* an open line without fill cuts the shapes it crosses; it is not a region and is never changed */
+    const Fo=boolFlat(o);if(sbEmpty(Fo))continue;FL.push(Fo);own.push(o)}
+  const gap=SB.gap?({small:2,medium:4,large:12}[SB.gapLen]||+SB.gapCustom||0):0;
+  const A=FL.length?boolArrange(FL,CL,gap):{faces:[],union:()=>({rings:[],loops:[],rule:'evenodd'}),parts:s=>[[...s]]};
+  const faces=A.faces.map(f=>({id:f.id,ids:f.ids,F:f.F,sig:f.sig,src:own[f.sig[f.sig.length-1]],box:boolBox(f.F),pt:f.q,d:spD((f.F.loops||[]).map(N=>({pts:N,closed:true})))}));
+  faces.union=A.union;faces.parts=A.parts;faces.own=own;faces.cuts=cuts;return faces}
+function sbCache(){const L=objs.filter(o=>sbSrc().includes(o)),key=L.map(o=>oid(o)).join()+'|'+hi+'|'+objs.length+'|'+SB.open+'|'+SB.gap+SB.gapLen+SB.gapCustom;if(SBC&&SBC.key===key)return SBC;const faces=L.length?sbFaces(L):[];SBC={key,L,own:faces.own||[],cuts:faces.cuts||[],faces};return SBC}
 const sbAt=(p)=>{const C=sbCache();for(let i=C.faces.length-1;i>=0;i--){const f=C.faces[i],b=f.box;if(p.x<b[0]||p.x>b[2]||p.y<b[1]||p.y>b[3])continue;if(boolIn([p.x,p.y],f.F))return f}return null};
 function sbPattern(){const md=document.getElementById('mdefs');if(!md||md.querySelector('#sbdots'))return;const p=el('pattern',{id:'sbdots',width:4,height:4,patternUnits:'userSpaceOnUse'});p.innerHTML='<rect width="4" height="4" fill="rgba(255,255,255,.35)"/><circle cx="1" cy="1" r="1" fill="#555"/><circle cx="3" cy="3" r="1" fill="#555"/>';md.appendChild(p)}
 const sbShow=(faces,del)=>{peng.replaceChildren();if(!faces.length)return;sbPattern();const g=el('g',{'pointer-events':'none'}),s=1/z;faces.forEach(f=>{g.append(el('path',{d:f.d,fill:SB.fill?'url(#sbdots)':'none','fill-rule':'evenodd',stroke:del?'#e8423c':SB.hc,'stroke-width':1.5*s}))});peng.append(g)};
@@ -9815,9 +9833,12 @@ function sbApply(kind,faces){const C=sbCache(),hitS=new Set(faces),U=C.faces.uni
   if(kind!=='del'){const ref=sbStyleSrc(faces),top=L[L.length-1];made=OP.clone(ref);boolApply(made,U,ref);if(SB.pick==='swatch'){const e=fillables(made)[0];if(e&&DEF.fill){e.setAttribute('fill',DEF.fill);e.removeAttribute('data-grad')}}objs.splice(objs.indexOf(top)+1,0,made)}
   L.forEach((o,oi)=>{/* a shape that nothing happened to (no region of it was used, and it is on top wherever it overlaps) is left exactly as it was: a live rectangle stays live, nothing is rounded */
     if(!C.faces.some(f=>f.sig.includes(oi)&&(hitS.has(f)||f.src!==o))){keep.push(o);return}
-    /* every region belongs to ONE object (the top one that covers it): an overlap that was not used is never doubled */const mine=C.faces.filter(f=>!hitS.has(f)&&f.src===o);if(!mine.length){sbDel(o);return}const R=C.faces.union(mine);if(sbEmpty(R)){sbDel(o);return}boolApply(o,R,o);keep.push(o)});
+    /* every region belongs to ONE object (the top one that covers it): an overlap that was not used is never doubled */const mine=C.faces.filter(f=>!hitS.has(f)&&f.src===o);if(!mine.length){sbDel(o);return}/* pieces that only meet across a cutting line stay separate shapes (the first keeps the original, the others are copies of it) */
+    const P=C.faces.parts(mine).map(g=>C.faces.union(g)).filter(R=>!sbEmpty(R));if(!P.length){sbDel(o);return}
+    const extra=P.slice(1).map(R=>{const c=OP.clone(o);boolApply(c,R,o);return c});boolApply(o,P[0],o);keep.push(o);extra.forEach(c=>{objs.splice(objs.indexOf(o)+1,0,c);keep.push(c)})});
+  keep.push(...C.cuts.filter(c=>objs.includes(c)));
   layer.replaceChildren(...objs.map(q=>q.g));sel=new Set(made?[...keep,made]:keep);SBC=null;commit();draw()}
-window.SBX={faces:L=>sbFaces(L),src:()=>sbSrc(),cache:()=>sbCache(),apply:(k,f)=>sbApply(k,f),at:p=>sbAt(p)};/* test access */
+window.SBX={faces:L=>sbFaces(L),src:()=>sbSrc(),cache:()=>sbCache(),apply:(k,f)=>sbApply(k,f),at:p=>sbAt(p),opt:(k,v)=>{SB[k]=v;SBC=null}};/* test access */
 const sbDel=o=>{o.g.remove();const i=objs.indexOf(o);if(i>=0)objs.splice(i,1);sel.delete(o)};
 let sbMode=null;const sbAlt=e=>{if(tool==='sbd')cv.classList.toggle('tl-sbd-minus',e.altKey)};
 addEventListener('keydown',sbAlt);addEventListener('keyup',sbAlt);
@@ -9838,7 +9859,7 @@ addTool({id:'sbd',name:'Shape Builder Tool',key:'Shift+M',svg:'<circle cx="9" cy
       if(!faces.length)return;if(alt)sbApply('del',faces);else if(faces.length===1&&!m)sbApply('split',faces);else sbApply('merge',faces)},
     esc:()=>{peng.replaceChildren();hit=new Set();marq=null;last=null;trail=[]}});
   cv.addEventListener('pointermove',e=>{if(tool!=='sbd'||PDOWN||st)return;const r=cv.getBoundingClientRect();if(e.clientX<r.left||e.clientY<r.top)return;try{const f=sbAt(pt(e));sbShow(f?[f]:[],e.altKey)}catch(_){}})}
-function sbDialog(){const M=dkModal('Shape Builder Tool Options','<label class="fxp"><input type="checkbox" data-k="open"'+(SB.open?' checked':'')+'> Consider Open Filled Paths as Closed</label><label>Pick Color From<select data-k="pick"><option value="art"'+(SB.pick==='art'?' selected':'')+'>Artwork</option><option value="swatch"'+(SB.pick==='swatch'?' selected':'')+'>Color Swatches</option></select></label><b>Appearance</b><label class="fxp"><input type="checkbox" data-k="fill"'+(SB.fill?' checked':'')+'> Fill (halftone preview)</label><label>Highlight Color<input type="color" data-k="hc" value="'+SB.hc+'"></label>',[{t:'Reset',f:()=>{SB={...SBD};sbSave();return true}},{t:'Cancel',c:1},{t:'OK',p:1,f:box=>{box.querySelectorAll('[data-k]').forEach(i=>{SB[i.dataset.k]=i.type==='checkbox'?i.checked:i.value});sbSave();SBC=null}}])}
+function sbDialog(){const M=dkModal('Shape Builder Tool Options','<label class="fxp"><input type="checkbox" data-k="open"'+(SB.open?' checked':'')+'> Consider Open Filled Paths as Closed</label><label class="fxp"><input type="checkbox" data-k="gap"'+(SB.gap?' checked':'')+'> Gap Detection (open lines that stop short of an edge are joined to it)</label><label>Gap Length<select data-k="gapLen"><option value="small"'+(SB.gapLen==='small'?' selected':'')+'>Small (2 pt)</option><option value="medium"'+(SB.gapLen==='medium'?' selected':'')+'>Medium (4 pt)</option><option value="large"'+(SB.gapLen==='large'?' selected':'')+'>Large (12 pt)</option><option value="custom"'+(SB.gapLen==='custom'?' selected':'')+'>Custom</option></select></label><label>Custom gap (pt)<input type="number" min="0" step="0.5" data-k="gapCustom" value="'+SB.gapCustom+'"></label><label>Pick Color From<select data-k="pick"><option value="art"'+(SB.pick==='art'?' selected':'')+'>Artwork</option><option value="swatch"'+(SB.pick==='swatch'?' selected':'')+'>Color Swatches</option></select></label><b>Appearance</b><label class="fxp"><input type="checkbox" data-k="fill"'+(SB.fill?' checked':'')+'> Fill (halftone preview)</label><label>Highlight Color<input type="color" data-k="hc" value="'+SB.hc+'"></label>',[{t:'Reset',f:()=>{SB={...SBD};sbSave();return true}},{t:'Cancel',c:1},{t:'OK',p:1,f:box=>{box.querySelectorAll('[data-k]').forEach(i=>{SB[i.dataset.k]=i.type==='checkbox'?i.checked:i.value});sbSave();SBC=null}}])}
 {const st=document.createElement('style');const cur=(m)=>'url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path d="M2 2L2 17L6 13.4L8.7 19.5L11 18.5L8.4 12.6L13.6 12.6Z" fill="#fff" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/><g fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round"><circle cx="17" cy="18" r="5"/><path d="M23 23h6'+(m?'':'M26 20v6')+'"/></g><g fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"><circle cx="17" cy="18" r="5"/><path d="M23 23h6'+(m?'':'M26 20v6')+'"/></g></svg>')+'") 2 2,crosshair';st.textContent='#cv.tl-sbd{cursor:'+cur(false)+' !important}#cv.tl-sbd.tl-sbd-minus{cursor:'+cur(true)+' !important}';document.head.appendChild(st)}
 
 addGroup({id:'sbBtn',lab:'Shape Builder tools',t:['sbd']});
