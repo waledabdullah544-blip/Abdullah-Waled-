@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 303</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 304</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -564,7 +564,7 @@ const el=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAt
 const apply=o=>{o.g.setAttribute('transform',`translate(${o.m.tx} ${o.m.ty}) scale(${o.m.sx} ${o.m.sy})`);if(o.g.dataset.fx&&typeof fxUpd==='function')fxUpd(o)};
 const wbox=o=>{if(!o.bb){try{o.bb=BBX(o)||o.g.getBBox()}catch(_){}if(!o.bb)o.bb={x:0,y:0,width:0,height:0}}const x=o.bb.x*o.m.sx+o.m.tx,y=o.bb.y*o.m.sy+o.m.ty,w=o.bb.width*o.m.sx,h=o.bb.height*o.m.sy;return{x:Math.min(x,x+w),y:Math.min(y,y+h),w:Math.abs(w),h:Math.abs(h)}};
 function setW(o,x,y,w,h){o.m.sx=o.bb.width?w/o.bb.width:1;o.m.sy=o.bb.height?h/o.bb.height:1;o.m.tx=x-o.bb.x*o.m.sx;o.m.ty=y-o.bb.y*o.m.sy;apply(o)}
-function add(markup,x,y,w,h){const g=el('g',{});g.innerHTML=markup;layer.appendChild(g);const o={g,bb:g.getBBox(),m:{sx:1,sy:1,tx:0,ty:0}};g.__o=o;if(x==null)apply(o);else setW(o,x,y,w,h);objs.push(o);return o}
+function add(markup,x,y,w,h){const g=el('g',{});g.innerHTML=markup;layer.appendChild(g);const o={g,bb:null,m:{sx:1,sy:1,tx:0,ty:0}};o.bb=BBX(o);g.__o=o;if(x==null)apply(o);else setW(o,x,y,w,h);objs.push(o);return o}
 function uni(L){let a=1e9,b=1e9,c=-1e9,d=-1e9;L.forEach(o=>{const r=wbox(o);a=Math.min(a,r.x);b=Math.min(b,r.y);c=Math.max(c,r.x+r.w);d=Math.max(d,r.y+r.h)});return{x:a,y:b,w:c-a,h:d-b}}
 
 let preSel=[],preDs=[];
@@ -1397,7 +1397,7 @@ function finishPencil(raw,close){
 function pcRefit(o,fid){const pe=o.g.querySelector('path[data-pcr]');if(!pe||o.g.querySelectorAll('path').length!==1)return false;
   if(pe.getAttribute('d')!==pe.getAttribute('data-pcd'))return false;/* edited by hand: never overwrite */
   let raw;try{raw=JSON.parse(pe.getAttribute('data-pcr'))}catch(_){return false}if(!raw||raw.length<2)return false;
-  let P=pencilFit(raw,FIDK[fid-1]);if(!P)return false;const cl=pe.hasAttribute('data-pcc');if(cl&&P.length>2){P=P.map(cp);const Z=P.pop();P[0].i=Z.i}const d=penD(P,cl);pe.setAttribute('d',d);pe.setAttribute('data-pcd',d);pe.setAttribute('data-pcf',String(fid));try{o.bb=o.g.getBBox()}catch(_){}return true}
+  let P=pencilFit(raw,FIDK[fid-1]);if(!P)return false;const cl=pe.hasAttribute('data-pcc');if(cl&&P.length>2){P=P.map(cp);const Z=P.pop();P[0].i=Z.i}const d=penD(P,cl);pe.setAttribute('d',d);pe.setAttribute('data-pcd',d);pe.setAttribute('data-pcf',String(fid));try{o.bb=BBX(o)}catch(_){}return true}
 const pcFits=()=>[...sel].filter(o=>{const pe=o.g.querySelector('path[data-pcr]');return pe&&pe.getAttribute('d')===pe.getAttribute('data-pcd')&&(o.m.sx===1&&o.m.sy===1&&o.m.tx===0&&o.m.ty===0)});
 
 /* ---------- Curvature tool ---------- */
@@ -1627,7 +1627,7 @@ function finishKnife(raw,straight,shift){
       const q=rdpRing(P,.12);if(q.length<3)return;
       const pe2=el('path',{});attrs.forEach(a=>pe2.setAttribute(a.name,a.value));
       pe2.setAttribute('d',spD([{closed:true,pts:q.map(c=>({x:r3(c[0]),y:r3(c[1]),i:null,o:null}))}]));
-      const g=el('g',{});g.appendChild(pe2);layer.appendChild(g);const o2={g,bb:g.getBBox(),m:{sx:1,sy:1,tx:0,ty:0}};g.__o=o2;apply(o2);objs.splice(at+j,0,o2);newSel.push(o2)})});
+      const g=el('g',{});g.appendChild(pe2);layer.appendChild(g);const o2={g,bb:null,m:{sx:1,sy:1,tx:0,ty:0}};o2.bb=BBX(o2);g.__o=o2;apply(o2);objs.splice(at+j,0,o2);newSel.push(o2)})});
   if(!changed)return;
   layer.replaceChildren(...objs.map(o=>o.g));sel=new Set(newSel);dsSel=new Set();commit();draw()}
 function syncMask(o){
@@ -4581,7 +4581,8 @@ addEventListener('pointermove',e=>{window.__lastPtr={clientX:e.clientX,clientY:e
 /* ---------- Polygon sides widget (Selection tool) ---------- */
 function drawSides(o){if(shapeEl(o)!=='po'||o.g.children.length!==1)return;const pe=o.g.firstElementChild;let P;try{P=JSON.parse(pe.getAttribute('data-p'))}catch(_){return}
   const s=1/z,sc=Math.abs(o.m.sx)||1;if(P.R*sc*z<14)return;
-  const w=shW(o,pe,P.cx+P.R+22/z/sc,P.cy),d=6.5*s;
+  /* build 304: beside the RIGHT edge of the selection box on screen (in the shape's own coordinates it went to the left after a Reflect, outside the shape) */
+  let w;{const ro=rotSel();if(ro){const B=rbox(ro);w=B.toW(B.x1+18/z,(B.y0+B.y1)/2)}else{const u=uni([o]);w=[u.x+u.w+18/z,u.y+u.h/2]}}const d=6.5*s;
   const dm=el('path',{d:`M${w[0]} ${w[1]-d}L${w[0]+d} ${w[1]}L${w[0]} ${w[1]+d}L${w[0]-d} ${w[1]}Z`,fill:'#fff',stroke:'#4F80FF','stroke-width':1.6*s,'data-sides':'1'});dm.style.cursor='ns-resize';selg.append(dm)}
 function sidesDrag(e,p){const o=st.o,pe=o.g.firstElementChild,l=shL(o,pe,p),l0=st.l0||(st.l0=shL(o,pe,st.p));
   const sc=Math.abs(o.m.sx)||1,n=Math.max(3,Math.min(11,st.n0-Math.round((l[1]-l0[1])*sc*z/14)));
@@ -4807,7 +4808,7 @@ function addRot(L,A){if(Math.abs(A[0]*A[0]+A[1]*A[1]-1)>1e-6||Math.abs(A[2]+A[1]
 function rbox(L){
   const aa=Array.isArray(L)&&L.a!=null?L.a:null;L=Array.isArray(L)?L:[L];const a=aa!=null?aa:rotOf(L[0]),c=Math.cos(a),s=Math.sin(a),pts=[];
   L.forEach(o=>{ensurePath(o);eps(o).forEach(pe=>{const S=getSP(pe);if(S)S.forEach(sp=>pts.push(...flattenSP(o,sp)))});
-  const fx=o.g.querySelector('g.tpfx');o.g.querySelectorAll('text').forEach(t=>{if(fx&&t.hasAttribute('data-fxm'))return;const b=t.getBBox(),mt=t.hasAttribute('data-fx')?t.transform.baseVal.consolidate():null,mm=mt?mt.matrix:null;[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].forEach(q=>pts.push(mm?W(o,mm.a*q[0]+mm.c*q[1]+mm.e,mm.b*q[0]+mm.d*q[1]+mm.f):W(o,q[0],q[1])))})});
+  const fx=o.g.querySelector('g.tpfx');o.g.querySelectorAll('text').forEach(t=>{if(fx&&t.hasAttribute('data-fxm'))return;const b=t.getBBox(),gm=o.g.getCTM(),tm=t.getCTM(),mm=gm&&tm?gm.inverse().multiply(tm):null;/* build 304: the text's own transform (a turned letter) - it was only read for data-fx */[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].forEach(q=>pts.push(mm?W(o,mm.a*q[0]+mm.c*q[1]+mm.e,mm.b*q[0]+mm.d*q[1]+mm.f):W(o,q[0],q[1])))})});
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;pts.forEach(q=>{const u=c*q[0]+s*q[1],v=-s*q[0]+c*q[1];x0=Math.min(x0,u);y0=Math.min(y0,v);x1=Math.max(x1,u);y1=Math.max(y1,v)});
   const toW=(u,v)=>[c*u-s*v,s*u+c*v];return{a,x0,y0,x1,y1,toW,toL:q=>[c*q[0]+s*q[1],-s*q[0]+c*q[1]]}}
 const rotSel=()=>{const L=[...sel];if(!L.length||!(tool==='v'||tool==='ft'))return null;const sr=selRotFor(L);if(sr!=null){if(Math.abs(Math.atan2(Math.sin(sr),Math.cos(sr)))<=1e-4)return null;L.a=sr;return L}
@@ -6777,7 +6778,20 @@ function clipBB(o){const m=clipMG(o);if(!m)return null;let b;try{b=m.getBBox()}c
   if(!t)return{x:b.x,y:b.y,width:b.width,height:b.height};
   const P=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(q=>[t.a*q[0]+t.c*q[1]+t.e,t.b*q[0]+t.d*q[1]+t.f]),xs=P.map(q=>q[0]),ys=P.map(q=>q[1]),x=Math.min(...xs),y=Math.min(...ys);
   return{x,y,width:Math.max(...xs)-x,height:Math.max(...ys)-y}}
-function BBX(o){return clipBB(o)||o.g.getBBox()}
+/* build 304: the TRUE box of an object's artwork, in its group's own coordinates. getBBox() on the group takes an inner element's box and turns its corners
+   (a rotated ellipse, a rotated letter, an imported shape with transform="rotate(...)") - the selection box was then too big, up to 24 px.
+   Each element: lined up with the axes -> its own exact getBBox through its transform; turned -> the extreme points of its real outline (found, then refined) */
+function tightBB(o){const g=o.g,gm=g.getCTM();if(!gm)return null;const inv=gm.inverse();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,n=0;const P=(x,y)=>{if(x<x0)x0=x;if(y<y0)y0=y;if(x>x1)x1=x;if(y>y1)y1=y;n++};
+  g.querySelectorAll('path,rect,ellipse,circle,polygon,polyline,line,text,image,use,foreignObject').forEach(e=>{if(e.closest('defs,clipPath,mask,marker,pattern,symbol'))return;if(e.parentElement&&e.parentElement.closest('text,foreignObject'))return;
+    if(e.closest('[style*="display: none"],[style*="display:none"]'))return;const em=e.getCTM();if(!em)return;const M=inv.multiply(em);let b;try{b=e.getBBox()}catch(_){return}
+    const corners=()=>[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].forEach(q=>{const p=new DOMPoint(q[0],q[1]).matrixTransform(M);P(p.x,p.y)});
+    if((Math.abs(M.b)<1e-9&&Math.abs(M.c)<1e-9)||!(e instanceof SVGGeometryElement)){corners();return}
+    let L=0;try{L=e.getTotalLength()}catch(_){}if(!(L>0)){corners();return}
+    const at=t=>{const q=e.getPointAtLength(t),p=new DOMPoint(q.x,q.y).matrixTransform(M);return[p.x,p.y]},N=Math.min(720,Math.max(96,Math.ceil(L/2))),S=[];for(let i=0;i<=N;i++){const q=at(L*i/N);S.push(q);P(q[0],q[1])}
+    for(const[k,sg]of[[0,1],[0,-1],[1,1],[1,-1]]){let bi=0;for(let i=1;i<S.length;i++)if(sg*S[i][k]>sg*S[bi][k])bi=i;let a=L*Math.max(0,bi-1)/N,c=L*Math.min(N,bi+1)/N;
+      for(let it=0;it<28;it++){const m1=a+(c-a)/3,m2=c-(c-a)/3;if(sg*at(m1)[k]>sg*at(m2)[k])c=m2;else a=m1}const p=at((a+c)/2);P(p[0],p[1])}});
+  return n?{x:x0,y:y0,width:x1-x0,height:y1-y0}:null}
+function BBX(o){return clipBB(o)||tightBB(o)||o.g.getBBox()}
 function clipClone(n,cp,T){const t=n.getAttribute('transform'),T2=t?(T?T+' '+t:t):T;
   [...n.children].forEach(c=>{if(c.tagName==='g'){clipClone(c,cp,T2);return}
     if(!/^(path|rect|ellipse|circle|polygon|polyline|line|text)$/.test(c.tagName))return;
@@ -10890,7 +10904,7 @@ const say=t=>{try{document.getElementById('hint').textContent=t}catch(_){}};
 const rbTarget=o=>{if(!o||!o.g)return null;if(o.g.querySelector('[data-opmask]'))return null;const im=o.g.querySelectorAll('image');if(im.length!==1)return null;if(o.g.querySelector('path,rect,ellipse,circle,polygon,polyline,line,text'))return null;return im[0]};
 function rbApplyMatte(o,im,url){const A=a=>im.getAttribute(a);
   const n=add('<image href="'+url+'" x="'+A('x')+'" y="'+A('y')+'" width="'+A('width')+'" height="'+A('height')+'" preserveAspectRatio="none"/>');
-  const t=o.g.getAttribute('transform');if(t)n.g.setAttribute('transform',t);n.m=Object.assign({},o.m);try{n.bb=n.g.getBBox()}catch(_){}
+  const t=o.g.getAttribute('transform');if(t)n.g.setAttribute('transform',t);n.m=Object.assign({},o.m);try{n.bb=BBX(n)}catch(_){}
   sel=new Set([o,n]);dsSel=new Set();const ok=opmMake();if(ok){const g=[...sel][0];if(g)g.nm='Background removed'}try{if(ok&&window.genAdd)genAdd('Remove Background',url,+A('width'),+A('height'))}catch(_){}return ok}
 /* build 263: Pro (BEN2) is the default where the graphics card can run it (WebGPU); on a CPU-only computer Balanced stays the default (Pro still works there, slower) */
 const mdlKey=()=>{try{const v=localStorage.getItem('masar.rbmodel');if(MODELS.some(m=>m.id===v))return v}catch(_){}return navigator.gpu?'pro':'balanced'};
@@ -10989,9 +11003,9 @@ async function make(o,im,maskCanvas){const s=await loadImg(hrefOf(im)),sid='s'+(
   const src=im.cloneNode(true);src.setAttribute('data-rbsrc','1');src.setAttribute('data-rbsid',sid);
   o.g.innerHTML='<image data-rbo="1"'+pos+'/><g data-rbh="1" style="display:none"></g>';
   const h=o.g.querySelector('g[data-rbh]');h.appendChild(src);const mk=document.createElementNS(NSV,'image');mk.setAttribute('data-rbmask','1');mk.setAttribute('data-rbm',mid);mk.setAttribute('data-rbon','1');/* build 263: edge colours are cleaned by default (no sky / wall colour left in hair and fur) */mk.setAttribute('data-rbdc','45');['x','y','width','height'].forEach(n=>mk.setAttribute(n,a(n)));h.appendChild(mk);
-  const P=parts(o.g),url=await render(P);URLS.set(mid+'|'+sid+'|0',url);P.mk.setAttribute('data-rbbase',mid);P.out.setAttribute('href',url);try{o.bb=o.g.getBBox()}catch(_){}return mid}
+  const P=parts(o.g),url=await render(P);URLS.set(mid+'|'+sid+'|0',url);P.mk.setAttribute('data-rbbase',mid);P.out.setAttribute('href',url);try{o.bb=BBX(o)}catch(_){}return mid}
 function toggle(o){const P=o&&parts(o.g);if(!P)return false;P.mk.setAttribute('data-rbon',P.mk.getAttribute('data-rbon')==='0'?'1':'0');commit();draw();return true}
-function remove(o){const P=o&&parts(o.g);if(!P)return false;const s=P.sr.cloneNode(true);['data-rbsrc','data-rbsid'].forEach(n=>s.removeAttribute(n));o.g.innerHTML='';o.g.appendChild(s);try{o.bb=o.g.getBBox()}catch(_){}if(EDIT)EDIT=null;commit();draw();return true}
+function remove(o){const P=o&&parts(o.g);if(!P)return false;const s=P.sr.cloneNode(true);['data-rbsrc','data-rbsid'].forEach(n=>s.removeAttribute(n));o.g.innerHTML='';o.g.appendChild(s);try{o.bb=BBX(o)}catch(_){}if(EDIT)EDIT=null;commit();draw();return true}
 /* file / export support */
 function pack(o){const P=parts(o.g);if(!P)return o.g.innerHTML;const c=o.g.cloneNode(true),Q=parts(c);Q.out.removeAttribute('href');Q.mk.setAttribute('data-rbmd',(MSK.get(P.mk.getAttribute('data-rbm'))||{}).url||'');{const bi=P.mk.getAttribute('data-rbbase');Q.mk.removeAttribute('data-rbbase');if(bi&&bi!==P.mk.getAttribute('data-rbm')&&MSK.get(bi))Q.mk.setAttribute('data-rbbd',MSK.get(bi).url)}Q.mk.removeAttribute('data-rbm');Q.sr.removeAttribute('data-rbsid');return c.innerHTML}
 function unpack(){layer.querySelectorAll(':scope > g').forEach(g=>{const P=parts(g);if(!P)return;const d=P.mk.getAttribute('data-rbmd');if(d){const id=newMask(d);P.mk.setAttribute('data-rbm',id);P.mk.setAttribute('data-rbbase',id);P.mk.removeAttribute('data-rbmd');const bd=P.mk.getAttribute('data-rbbd');if(bd){P.mk.setAttribute('data-rbbase',newMask(bd));P.mk.removeAttribute('data-rbbd')}}if(!P.out.getAttribute('href'))P.out.setAttribute('href',hrefOf(P.sr))});sync()}
@@ -11146,7 +11160,7 @@ function dieFromAlpha(A,o){const w0=A.w,h0=A.h,d=Math.max(0,o.off)/A.gw*w0,p=Mat
   for(let i=0;i<w*h;i++)if(fg[i])g[i]=0;edt(g,w,h);const F=new Float32Array(w*h);for(let i=0;i<w*h;i++)F[i]=d-Math.sqrt(g[i]);
   const loops=specks(trace(F,w,h,0,-1e3),w,h,.02);return loops.map(L=>toPath(simplify(L,o.tol),A.gw/A.w0,A.gh/A.h0,A.gx-p*A.gw/A.w,A.gy-p*A.gh/A.h,o.smooth/100)).filter(Boolean).join(' ')}
 /* ---- add an object to the document ---- */
-function addPath(src,d,attrs,nm,below){const n=add('<path d="'+d+'" '+attrs+'/>');const t=src.g.getAttribute('transform');if(t)n.g.setAttribute('transform',t);n.m=Object.assign({},src.m);n.ly=src.ly;n.nm=nm;try{n.bb=n.g.getBBox()}catch(_){}
+function addPath(src,d,attrs,nm,below){const n=add('<path d="'+d+'" '+attrs+'/>');const t=src.g.getAttribute('transform');if(t)n.g.setAttribute('transform',t);n.m=Object.assign({},src.m);n.ly=src.ly;n.nm=nm;try{n.bb=BBX(n)}catch(_){}
   if(below){objs.pop();objs.splice(Math.max(0,objs.indexOf(src)),0,n);layer.replaceChildren(...objs.map(q=>q.g))}return n}
 const sl=(k,nm,mn,mx,v,st)=>'<label>'+nm+'<span><input type="range" data-k="'+k+'" min="'+mn+'" max="'+mx+'" step="'+(st||1)+'" value="'+v+'" style="width:130px"> <b data-o="'+k+'">'+v+'</b></span></label>';
 let BUSY=false;
@@ -11160,7 +11174,7 @@ async function dialog(kind){const L=[...sel],o=L.length===1?L[0]:null;if(!o||!R.
   const rd=()=>({thr:+(Q('thr')||{value:50}).value,smooth:+Q('smooth').value,tol:(+Q('tol').value)/10,speck:+(Q('speck')||{value:0}).value,off:+(Q('off')||{value:0}).value,holes:!!(Q('holes')&&Q('holes').checked),fill:!!(Q('fill')&&Q('fill').checked),clip:!!(Q('clip')&&Q('clip').checked)});
   function clean(){if(PV){const i=objs.indexOf(PV);if(i>=0)objs.splice(i,1);PV.g.remove();PV=null;sel=new Set([o]);draw()}BUSY=false}
   function build(v){const d=die?dieFromAlpha(A,v):pathFromAlpha(A,v);if(!d){if(PV){const i=objs.indexOf(PV);if(i>=0)objs.splice(i,1);PV.g.remove();PV=null}return}
-    if(PV&&objs.includes(PV)){PV.g.querySelector('path').setAttribute('d',d);PV.g.querySelector('path').setAttribute('fill',die&&v.fill?'#ffffff':'none');try{PV.bb=PV.g.getBBox()}catch(_){}}
+    if(PV&&objs.includes(PV)){PV.g.querySelector('path').setAttribute('d',d);PV.g.querySelector('path').setAttribute('fill',die&&v.fill?'#ffffff':'none');try{PV.bb=BBX(PV)}catch(_){}}
     else PV=addPath(o,d,die?'fill="'+(v.fill?'#ffffff':'none')+'" fill-rule="evenodd" stroke="#ff00ff" stroke-width="1"':'fill="none" fill-rule="evenodd" stroke="#000000" stroke-width="1"',die?'Die-cut line':'Mask path',die);
     sel=new Set([PV]);dsSel=new Set();draw()}
   function fin(v){const p=PV;PV=null;BUSY=false;if(!die&&v.clip){const n=add(im.outerHTML.replace(/ data-rb[a-z]*="[^"]*"/g,'').replace(/ data-placed="[^"]*"/,''));const t=o.g.getAttribute('transform');if(t)n.g.setAttribute('transform',t);n.m=Object.assign({},o.m);n.ly=o.ly;n.nm='Image (clipped)';objs.pop();objs.splice(objs.indexOf(p),0,n);layer.replaceChildren(...objs.map(q=>q.g));sel=new Set([n,p]);dsSel=new Set();clipMake()}
@@ -11331,7 +11345,7 @@ async function open(){const o=[...sel][0];if(sel.size!==1||!target(o)){try{aiAle
   async function run(b){const mdl=Q('mdl').value,sc=+Q('sc').value,st=+Q('st').value/100,keep=Q('keep').checked;BUSY=true;go.disabled=true;Q('mdl').disabled=Q('sc').disabled=true;info.textContent='Starting…';let T0=0,I0=0;
     try{const blob=await blobOf(href(T.im)),res=await RBUP.run(blob,{model:mdl,scale:sc,strength:st,lock:!!(b.querySelector('[data-k="lock"]')||{checked:true}).checked},p=>{if(p.phase==='download'){info.textContent='Downloading the model '+p.mb.toFixed(0)+(p.tot?' / '+p.tot.toFixed(0):'')+' MB (first time only)';bar.style.width=(p.f*100)+'%'}else if(p.phase==='infer'){info.textContent='Upscaling… ('+p.dev+')'}else if(p.phase==='tile'){if(!T0){T0=performance.now();I0=p.i}const el=(performance.now()-T0)/1000,left=p.i>I0?el/(p.i-I0)*(p.n-p.i):0,fm=v=>v<90?Math.round(v)+' s':Math.round(v/60)+' min';info.textContent='Upscaling… '+Math.round(p.i/p.n*100)+'%'+(left?'  ·  about '+fm(left)+' left':'');bar.style.width=(p.i/p.n*100)+'%'}});
       if(!objs.includes(o))throw new Error('The image was deleted while it was being upscaled.');info.textContent='Saving the result…';const url=await toURL(res.blob);try{window.genAdd&&genAdd('Upscale '+sc+'×',url,res.w,res.h)}catch(_){}
-      if(keep&&T.kind==='plain'){const A=a=>T.im.getAttribute(a),n=add('<image href="'+url+'" x="'+A('x')+'" y="'+A('y')+'" width="'+A('width')+'" height="'+A('height')+'" preserveAspectRatio="none"/>');const t=o.g.getAttribute('transform');if(t)n.g.setAttribute('transform',t);n.m=Object.assign({},o.m);n.ly=o.ly;n.nm=(o.nm||'Image')+' (upscaled)';try{n.bb=n.g.getBBox()}catch(_){}sel=new Set([n]);dsSel=new Set()}
+      if(keep&&T.kind==='plain'){const A=a=>T.im.getAttribute(a),n=add('<image href="'+url+'" x="'+A('x')+'" y="'+A('y')+'" width="'+A('width')+'" height="'+A('height')+'" preserveAspectRatio="none"/>');const t=o.g.getAttribute('transform');if(t)n.g.setAttribute('transform',t);n.m=Object.assign({},o.m);n.ly=o.ly;n.nm=(o.nm||'Image')+' (upscaled)';try{n.bb=BBX(n)}catch(_){}sel=new Set([n]);dsSel=new Set()}
       else if(T.kind==='mask')R.replaceSrc(o,url);else{T.im.setAttribute('href',url)}
       BUSY=false;M.close();commit();draw();if(typeof tb5Msg==='function')tb5Msg('Upscaled to '+res.w+' × '+res.h+' px ('+res.dev+'). Undo = Ctrl+Z')}
     catch(e){BUSY=false;go.disabled=false;Q('mdl').disabled=Q('sc').disabled=false;bar.style.width='0';info.textContent=String(e.message)==='Cancelled'?'Cancelled':'Error: '+(e.message||e)}}}
