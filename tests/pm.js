@@ -1,7 +1,7 @@
 const {open}=require('./lib');
 (async()=>{const H=await open(),res=[];const chk=(n,ok,d)=>res.push((ok?'PASS ':'FAIL ')+n+(ok?'':'  -> '+JSON.stringify(d)));
 const pg=H.pg;pg.setDefaultTimeout(4000);const R=H.R;
-const setup=async()=>{await pg.reload();await pg.evaluate(()=>localStorage.clear());await pg.reload();await pg.waitForTimeout(600);await H.key('m');await H.drag(200,150,300,250);await H.drag(400,200,520,300);await H.key('v');await pg.evaluate(()=>{objs.forEach(o=>{const e=o.g.querySelector('rect,path');e.setAttribute('stroke','#000');e.setAttribute('stroke-width','10')});sel=new Set(objs);draw()})};
+const setup=async()=>{await pg.reload();await pg.evaluate(()=>{localStorage.clear();localStorage.setItem('masar.home.start','0')});await pg.waitForTimeout(300);await pg.reload();await pg.waitForTimeout(600);await H.key('m');await H.drag(200,150,300,250);await H.drag(400,200,520,300);await H.key('v');await pg.evaluate(()=>{objs.forEach(o=>{const e=o.g.querySelector('rect,path');e.setAttribute('stroke','#000');e.setAttribute('stroke-width','10')});sel=new Set(objs);draw()})};
 const menuOf=id=>pg.evaluate(id=>DK.P[id].menu?DK.P[id].menu().map(x=>x.sep?'---':x.t+(x.en===false?' (off)':'')+(x.c?' ✓':'')):null,id);
 await setup();
 for(const id of ['align','pathfinder','transparency','info','character','paragraph','props','assetexport']){await pg.evaluate(id=>DK.open(id),id)}

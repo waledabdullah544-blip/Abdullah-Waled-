@@ -2,7 +2,7 @@ const {open}=require('./lib');
 (async()=>{const H=await open(),res=[];const chk=(n,ok,d)=>res.push((ok?'PASS ':'FAIL ')+n+(ok?'':'  -> '+JSON.stringify(d)));
 const pg=H.pg;pg.setDefaultTimeout(4000);const R=H.R;
 const dlg=()=>pg.evaluate(()=>{const d=document.querySelector('.fxb');return d?d.innerText.replace(/\s+/g,' '):''});
-await pg.evaluate(()=>localStorage.clear());await pg.reload();await pg.waitForTimeout(600);
+await pg.evaluate(()=>{localStorage.clear();localStorage.setItem('masar.home.start','0')});await pg.waitForTimeout(300);await pg.reload();await pg.waitForTimeout(600);
 await H.key('m');await H.drag(200,150,300,250);
 // New
 await pg.keyboard.press('Control+n');await pg.waitForTimeout(250);let t=await pg.evaluate(()=>{const d=document.getElementById('ndd');return d?d.innerText.replace(/\s+/g,' '):''});chk('Ctrl+N opens New Document',/PRINT/i.test(t)&&/Width/.test(t)&&/Height/.test(t)&&await pg.evaluate(()=>!!document.querySelector('#ndm'))&&/PRESET DETAILS/i.test(t),t.slice(0,80));
