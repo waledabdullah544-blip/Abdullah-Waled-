@@ -1,5 +1,5 @@
 const {chromium}=require('playwright');
-(async()=>{const b=await chromium.launch();const pg=await b.newPage({viewport:{width:1366,height:768}});const errs=[];pg.on('pageerror',e=>errs.push(String(e).slice(0,140)));
+(async()=>{const b=await chromium.launch();const pg=await b.newPage({viewport:{width:1366,height:768}});const errs=[];pg.on('pageerror',e=>errs.push(String(e).slice(0,140)));await pg.addInitScript(()=>{try{if(localStorage.getItem('masar.home.start')==null)localStorage.setItem('masar.home.start','0')}catch(_){}});
 await pg.goto('file:///home/user/Abdullah-Waled-/masar.html');await pg.waitForTimeout(700);
 const out=[];process.on('unhandledRejection',e=>{console.log(out.join('\n'));console.log('STOPPED:',String(e).slice(0,200));process.exit(1)});const ok=(n,c,d)=>out.push((c?'OK   ':'FAIL ')+n+(c?'':'  -> '+JSON.stringify(d)));
 const st=()=>pg.evaluate(()=>({n:objs.length,sel:sel.size,tool,hi,locked:objs.filter(o=>o.g.dataset.lock).length,grp:objs.filter(o=>isGroup(o)).length}));
@@ -39,5 +39,5 @@ await pg.keyboard.press('Control+0');await pg.waitForTimeout(150);
 // 9 keyboard-only: Alt+E → Edit ▸ Select All via keys
 await pg.keyboard.press('Alt+s');await pg.waitForTimeout(150);await pg.keyboard.press('Enter');await pg.waitForTimeout(200);ok('Alt+S, Enter = Select ▸ All',(await st()).sel===(await st()).n,await st());
 // 10 New with Ctrl+N by keyboard + dialog by keyboard
-await pg.keyboard.press('Control+n');await pg.waitForTimeout(250);ok('Ctrl+N dialog',await pg.evaluate(()=>/New Document/.test((document.querySelector('.fxb')||{}).innerText||'')),null);await pg.keyboard.press('Escape');await pg.waitForTimeout(150);ok('Esc closes the dialog',await pg.evaluate(()=>!document.querySelector('.fxb')),null);
-console.log(out.join('\n'),'\nerrors:',errs.length?errs:'none');await b.close()})();
+await pg.keyboard.press('Control+n');await pg.waitForTimeout(250);ok('Ctrl+N dialog',await pg.evaluate(()=>/New Document/.test(((document.getElementById('ndd')&&document.getElementById('ndd').offsetWidth?document.getElementById('ndd'):document.querySelector('.fxb'))||{}).innerText||'')),null);await pg.keyboard.press('Escape');await pg.waitForTimeout(150);ok('Esc closes the dialog',await pg.evaluate(()=>!document.querySelector('.fxb')&&!(document.getElementById('ndd')&&document.getElementById('ndd').offsetWidth)),null);
+console.log(out.join('\n'),'\nerrors:',errs.length?errs:'none');await b.close();process.exit(out.some(x=>x.startsWith('FAIL'))||errs.length?1:0)})();

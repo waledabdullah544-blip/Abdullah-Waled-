@@ -1,4 +1,4 @@
-const L=require('./lib.js'),fs=require('fs');
+const L=require('../lib.js'),fs=require('fs');
 const models=(process.argv[2]||'pro,balanced').split(','),imgs=(process.argv[3]||'ex,8dc5adf3-image,afro').split(',');
 (async()=>{const H=await L.open({launch:{args:['--host-resolver-rules=MAP huggingface.co 127.0.0.1:8443','--no-sandbox']},page:{ignoreHTTPSErrors:true}}),pg=H.pg,ctx=pg.context();
 const ct=f=>/\.(js|mjs)$/.test(f)?'text/javascript':/wasm$/.test(f)?'application/wasm':'application/octet-stream';

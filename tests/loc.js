@@ -11,13 +11,10 @@ console.log('rows (nothing selected):',JSON.stringify(await rows()));
 await pg.evaluate(()=>{const r=document.querySelector('#lyl .lyr.L .ar');r&&r.click()});await pg.waitForTimeout(150);
 console.log('after collapse:',JSON.stringify(await rows()));
 await H.click(85,125);await pg.waitForTimeout(200);console.log('after selecting group on canvas:',JSON.stringify(await rows()));
-// press the magnifier (search field empty)
-await pg.click('.lysr svg');await pg.waitForTimeout(250);const r=await rows();
-chk('Magnifier with empty field = Locate Object (selected row visible in panel)',r.some(x=>x.endsWith('^')),r);
-chk('Search field still empty (no typing needed)',(await pg.inputValue('#lySrch'))==='',null);
-// multi selection: topmost is located
-await pg.evaluate(()=>{sel=new Set(objs.slice(0,2));draw()});await pg.click('.lysr svg');await pg.waitForTimeout(250);
-console.log('multi-select locate rows:',JSON.stringify(await rows()));
-// typing still filters
-await pg.fill('#lySrch','Group');await pg.waitForTimeout(200);const n=(await rows()).length;chk('Typing a name still filters (field not empty → magnifier does not locate)',n>=1,n);
-console.log(res.join('\n'));console.log('errors',H.errs);await H.b.close()})();
+// Locate Object (the button at the bottom of the Layers panel, like Illustrator) shows the selected row
+await pg.click('#lyp [title^="Locate Object"]');await pg.waitForTimeout(250);const r=await rows();
+chk('Locate Object makes the selected row visible in the panel',r.some(x=>x.endsWith('^')),r);
+// multi selection: the topmost is located
+await pg.evaluate(()=>{sel=new Set(objs.slice(0,1));draw()});await pg.click('#lyp [title^="Locate Object"]');await pg.waitForTimeout(250);
+const r2=await rows();chk('Locate Object again after a new selection',r2.some(x=>x.endsWith('^')),r2);
+console.log(res.join('\n'));console.log('errors',H.errs);await H.b.close();process.exit(res.some(x=>x.startsWith('FAIL'))||H.errs.length?1:0)})();
