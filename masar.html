@@ -12184,8 +12184,22 @@ const css=document.createElement('style');css.textContent='body.hide-slices #lay
 function mkSlice(x,y,w,h){x=Math.round(x);y=Math.round(y);w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h));
   const o=add('<rect data-slice="1" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="none" stroke="#e8423c" stroke-width="1" vector-effect="non-scaling-stroke" pointer-events="all" style="fill:transparent"/>');o.nm='Slice';try{if(typeof LAYACT!=='undefined')o.ly=LAYACT}catch(_){}return o}
 /* numbers in the top-left corner, like Illustrator */
-{const _d=draw;draw=function(){const r=_d.apply(this,arguments);try{if(document.body.classList.contains('hide-slices'))return r;const s=1/z;slices().forEach((o,i)=>{if(o.g.style.display==='none')return;const b=wbox(o),t=String(i+1).padStart(2,'0'),w=(t.length*6+8)*s,h=13*s;
-  const g=el('g',{class:'slbl','pointer-events':'none'});g.append(el('rect',{x:b.x,y:b.y,width:w,height:h,fill:'#e8423c'}));const tx=el('text',{x:b.x+4*s,y:b.y+10*s,'font-size':10*s,fill:'#fff','font-family':'Segoe UI,Arial,sans-serif'});tx.textContent=t;g.append(tx);selg.insertBefore(g,selg.firstChild)})}catch(_){}return r}}
+/* build 307 (Illustrator): the rest of the artboard is divided into auto slices (grey dashed, grey numbers); every slice - user and auto - is numbered left to right, top to bottom */
+function autoSlices(ab,U){const T=.5,uniq=A=>[...new Set(A.map(v=>Math.round(v*2)/2))].sort((a,b)=>a-b);const ys=uniq([ab.y,ab.y+ab.h,...U.flatMap(r=>[r.y,r.y+r.h])].filter(v=>v>=ab.y-T&&v<=ab.y+ab.h+T)),out=[];
+  for(let i=0;i+1<ys.length;i++){const y0=ys[i],y1=ys[i+1];if(y1-y0<1)continue;const inRow=U.filter(r=>r.y<y1-T&&r.y+r.h>y0+T);const xs=uniq([ab.x,ab.x+ab.w,...inRow.flatMap(r=>[r.x,r.x+r.w])].filter(v=>v>=ab.x-T&&v<=ab.x+ab.w+T));
+    for(let j=0;j+1<xs.length;j++){const x0=xs[j],x1=xs[j+1];if(x1-x0<1)continue;const cx=(x0+x1)/2,cy=(y0+y1)/2;if(inRow.some(r=>cx>r.x&&cx<r.x+r.w&&cy>r.y&&cy<r.y+r.h))continue;out.push({x:x0,y:y0,w:x1-x0,h:y1-y0})}}return out}
+window.autoSlices=autoSlices;
+{const _d=draw;draw=function(){const r=_d.apply(this,arguments);try{if(document.body.classList.contains('hide-slices'))return r;const s=1/z,US=slices().filter(o=>o.g.style.display!=='none');if(!US.length)return r;
+  const UR=US.map(o=>{const b=wbox(o);return{x:b.x,y:b.y,w:b.w,h:b.h,u:1}});const ab=(typeof ARTS!=='undefined'&&ARTS[typeof ABI!=='undefined'?ABI:0])||null;
+  const AR=ab?autoSlices(ab,UR.filter(q=>q.x<ab.x+ab.w&&q.x+q.w>ab.x&&q.y<ab.y+ab.h&&q.y+q.h>ab.y)):[];
+  const all=UR.concat(AR).sort((p,q)=>Math.abs(p.y-q.y)>.5?p.y-q.y:p.x-q.x);
+  const g=el('g',{class:'slbl','pointer-events':'none'});
+  AR.forEach(q=>g.append(el('rect',{x:q.x,y:q.y,width:q.w,height:q.h,fill:'none',stroke:'#9a9a9a','stroke-width':s,'stroke-dasharray':(3*s)+' '+(2*s)})));
+  all.forEach((q,i)=>{const t=String(i+1).padStart(2,'0'),w=(t.length*6+8)*s,h=13*s;g.append(el('rect',{x:q.x,y:q.y,width:w,height:h,fill:q.u?'#e8423c':'#8a8a8a'}));const tx=el('text',{x:q.x+4*s,y:q.y+10*s,'font-size':10*s,fill:'#fff','font-family':'Segoe UI,Arial,sans-serif'});tx.textContent=t;g.append(tx)});
+  selg.insertBefore(g,selg.firstChild)}catch(_){}return r}}
+/* a slice is not artwork: the control bar / Properties call it Slice and the Fill / Stroke swatches do not take its red frame */
+{const _t=typeName;typeName=function(o){return isSlice(o)?'Slice':_t.apply(this,arguments)}}
+{const _s=styleOf;styleOf=function(o){return isSlice(o)?null:_s.apply(this,arguments)}}
 /* artwork export never contains slices */
 {const _f=fileSVGString;window.fileSVGString=fileSVGString=function(){const hid=slices().filter(o=>o.g.style.display!=='none');hid.forEach(o=>o.g.style.display='none');try{return _f.apply(this,arguments)}finally{hid.forEach(o=>o.g.style.display='')}}}
 addTool({id:'slc',name:'Slice Tool',key:'Shift+K',after:'syn',svg:'<path d="M4 20L17 7"/><path d="M14 4l6 6-3 3-6-6z"/><path d="M3 9h5M9 3v5" stroke-dasharray="1.5 1.5"/>',
