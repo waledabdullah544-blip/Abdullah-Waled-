@@ -8,7 +8,8 @@ ok('every tool from before is still in the toolbar',cnt===6,cnt);
 /* a tool still works with one click */
 await pg.click('nav [data-t="h"]');ok('click picks a tool',await pg.evaluate(()=>tool==='h'));
 /* open All Tools */
-await pg.click('#tbmore');ok('… opens All Tools',await pg.evaluate(()=>getComputedStyle(document.getElementById('tbdrawer')).display==='flex'));
+await pg.click('#tbmore');ok('All Tools shows tool names and shortcuts',await (async()=>{await pg.click('#tbmore');const t=await pg.evaluate(()=>document.querySelector('#tbdrawer .tdi[data-t="p"]').textContent);await pg.click('#tbmore');console.log('drawer row:',JSON.stringify(t));return /Pen Tool/.test(t)&&/P$/.test(t)})());
+ok('… opens All Tools',await pg.evaluate(()=>getComputedStyle(document.getElementById('tbdrawer')).display==='flex'));
 const pcIn=await pg.evaluate(()=>document.querySelector('#tbdrawer .tdi[data-t="pc"]').classList.contains('in'));
 ok('Pencil (inside a flyout) shows as already in the toolbar',pcIn);
 /* drag Blob Brush? it is in a flyout too. Hide the Pen group first by dragging it out */
