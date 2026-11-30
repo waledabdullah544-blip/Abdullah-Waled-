@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 307</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 308</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -3680,6 +3680,8 @@ function areaLayout(raw,size,fam,fd,ao,rtl,ri0,Y,PA,cont,tt,vt){
   /* free typing: the last frame does not clip - text keeps flowing below the shape, nothing disappears and no overflow marker (not for threaded or vertical frames) */
   const GROW=false;let lastIv=null,gd=0;/* build 240: text stays inside the frame (Illustrator); typing never stops, the rest shows when the frame is made bigger */
   for(const C of cells){if(done)break;const[cx0,cy0,cx1,cy1]=C.b,L0=lines.length,cyL=GROW&&C===cells[cells.length-1]?1e12:cy1;
+    /* build 308: a line band that meets the shape in several places (ring, U, crescent, star arms) is filled piece by piece, in reading order (Illustrator) - not only its widest piece */
+    let segQ=[],rowNew=true;const adv=d=>{if(segQ.length)return;y+=d;rowNew=true};
     let y=cy0+ins+(ao.fb==='lead'?lead:ao.fb==='fixed'?Math.max(0,+ao.fbm||0):asc);
     if(!c0)c0=[rtl?cx1-ins:cx0+ins,y];
     while(!done&&y+dsc<=cyL-ins+1e-6){
@@ -3688,32 +3690,36 @@ function areaLayout(raw,size,fam,fd,ao,rtl,ri0,Y,PA,cont,tt,vt){
       let pi=0;{let lo=0,hi=pst.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(pst[m]<=ri)lo=m;else hi=m-1}pi=lo}
       const P=PD1(PA&&PA[pi]),first=ri===pst[pi];
       /* space before: not at the top of a frame / column */
-      if(first&&lines.length>L0&&sbFor!==ri){sbFor=ri;if(P.sb){y+=P.sb;if(y+dsc>cyL-ins+1e-6)break}}
-      let I=bandIv(C.R,y-asc*.85,y+dsc*.85);I=I.map(v=>[v[0]+ins,v[1]-ins]).filter(v=>v[1]-v[0]>size*.6);
-      if(ovz)I=[[cx0+ins,Math.max(cx1-ins,cx0+ins+size*4)]];/* below the shape: the text keeps the full width of the frame */
-      if(!I.length){y+=lead;continue}
-      const iv=I.reduce((a,b)=>b[1]-b[0]>a[1]-a[0]?b:a);
+      if(first&&lines.length>L0&&sbFor!==ri&&!segQ.length){sbFor=ri;if(P.sb){y+=P.sb;if(y+dsc>cyL-ins+1e-6)break}}
+      if(!segQ.length){let I=bandIv(C.R,y-asc*.85,y+dsc*.85);I=I.map(v=>[v[0]+ins,v[1]-ins]).filter(v=>v[1]-v[0]>size*.6);
+        if(ovz)I=[[cx0+ins,Math.max(cx1-ins,cx0+ins+size*4)]];/* below the shape: the text keeps the full width of the frame */
+        if(!I.length){y+=lead;rowNew=true;continue}
+        const wmax=Math.max(...I.map(v=>v[1]-v[0]));I=I.filter(v=>v===I.find(q=>q[1]-q[0]===wmax)||v[1]-v[0]>=Math.max(size*1.6,wmax*.12));
+        const pe0=raw.indexOf('\n',ri),ps0=raw.lastIndexOf('\n',ri-1)+1,rt0=!vt&&isRTL(raw.slice(ps0,pe0<0?raw.length:pe0)||raw);I.sort((a,b)=>rt0?b[0]-a[0]:a[0]-b[0]);segQ=I}
+      const iv=segQ.shift(),rowFirst=rowNew;rowNew=false;
       let pe=raw.indexOf('\n',ri);if(pe<0)pe=raw.length;const text=raw.slice(ri,pe),ps=raw.lastIndexOf('\n',ri-1)+1,prtl=!vt&&isRTL(raw.slice(ps,pe)||raw);
       let AL=iv[0]+P.li,AR=iv[1]-P.ri;if(first){if(prtl)AR-=P.fi;else AL+=P.fi}
       const w=AR-AL,auto=prtl?'r':'l',al0=P.al||auto,place=A=>A==='c'?[(AL+AR)/2,'middle']:A==='r'?[AR,'end']:[AL,'start'];
-      if(text!==''&&w<size*.3){y+=lead;continue}
-      if(text===''){const[A]=paAlign(al0,true,false,auto),[px0,an]=place(A);lines.push({t:'',r:ri,x:px0,y,rtl:prtl,an});if(pe>=raw.length)done=true;else ri=pe+1;y+=lead+P.sa;continue}
+      if(text!==''&&w<size*.3){adv(lead);continue}
+      if(text===''){const[A]=paAlign(al0,true,false,auto),[px0,an]=place(A);lines.push({t:'',r:ri,x:px0,y,rtl:prtl,an});if(pe>=raw.length)done=true;else ri=pe+1;segQ=[];adv(lead+P.sa);continue}
       let e=0,hy=0;const re=/\S+\s*|\s+/g;let m;
       /* hyphenation (Latin words of 6+ letters, 2+ letters before and 3+ after the break) */
       const tryHy=base=>{const mm=/^[A-Za-z]+/.exec(text.slice(base));if(!mm||mm[0].length<6)return 0;const wd=mm[0];for(let k=wd.length-3;k>=2;k--)if(mw(text.slice(0,base)+wd.slice(0,k)+'-')<=w)return base+k;return 0};
       while((m=re.exec(text))){const end=m.index+m[0].length;if(e===0||mw(text.slice(0,end).replace(/\s+$/,''))<=w)e=end;else break;if(e===end&&e>0&&mw(text.slice(0,e).replace(/\s+$/,''))>w)break}
       if(mw(text.slice(0,e).replace(/\s+$/,''))>w){/* the first word does not fit: leave this narrow line empty when a wider line can follow, otherwise break the word */
-        if(!ovz&&!(ri>0&&raw[ri-1]&&!/\s/.test(raw[ri-1]))){/* a word already broken on the line above goes on in the next line - no empty gap inside the shape (Illustrator) */const need=mw(text.slice(0,e).replace(/\s+$/,''));let fits=false;for(let yy=y+lead;yy+dsc<=cyL-ins+1e-6&&!fits;yy+=lead){let J=bandIv(C.R,yy-asc*.85,yy+dsc*.85);fits=J.some(v=>v[1]-v[0]-2*ins-P.li-P.ri>=need)}if(fits){y+=lead;continue}}let k=1;while(k<text.length&&mw(text.slice(0,k+1))<=w)k++;e=k;if(P.hy){const h=tryHy(0);if(h)e=h,hy=1}}
+        if(!ovz&&!(ri>0&&raw[ri-1]&&!/\s/.test(raw[ri-1]))){/* a word already broken on the line above goes on in the next line - no empty gap inside the shape (Illustrator) */const need=mw(text.slice(0,e).replace(/\s+$/,''));let fits=false;for(let yy=y+lead;yy+dsc<=cyL-ins+1e-6&&!fits;yy+=lead){let J=bandIv(C.R,yy-asc*.85,yy+dsc*.85);fits=J.some(v=>v[1]-v[0]-2*ins-P.li-P.ri>=need)}if(!fits&&segQ.some(v=>v[1]-v[0]-P.li-P.ri>=need))fits=true;if(fits){adv(lead);continue}
+          /* build 308: a word that would fit a normal line is never cut into a letter or two at the narrow end of a shape - it waits as overflow (Illustrator); only a word wider than the whole shape is broken */
+          if(need<=(cx1-cx0)-2*ins-P.li-P.ri&&lines.length>L0){adv(lead);continue}}let k=1;while(k<text.length&&mw(text.slice(0,k+1))<=w)k++;e=k;if(P.hy){const h=tryHy(0);if(h)e=h,hy=1}}
       else if(P.hy&&e<text.length){const h=tryHy(e);if(h)e=h,hy=1}
       if(cont&&pe>=raw.length&&ri+e>=raw.length&&cont.h)hy=1;/* Remove Threading: this frame's text was cut mid-paragraph (and at a hyphen) */
       const lt=text.slice(0,e).replace(/\s+$/,''),fin=!hy&&ri+e>=pe&&!(cont&&pe>=raw.length),nsp=(lt.match(/ /g)||[]).length,lw=mw(lt+(hy?'-':'')),tj=lt.indexOf('\t')>=0?tabJus(mw0,lt+(hy?'-':''),ri,w):null,can=tj?!tj.no:nsp>0&&w>lw+1e-6,[A,jus]=paAlign(al0,fin,can,auto),[px0,an]=place(A);
       if(CUR_RN){/* character runs: the line takes its ascent / leading from its biggest characters */
         const M=rnLineM(raw,ri,ri+lt.length,size,Y),fmL=FMt(M.ms,vt?1:Math.max(1,Y.vs*((Y.sup||Y.sub)?SUPK:1)));
-        if(lines.length===L0){if(ao.fb==='asc')y+=fmL.asc-asc;else if(ao.fb==='lead')y+=M.ml-lead}else y+=M.ml-lead;
+        if(rowFirst){if(lines.length===L0){if(ao.fb==='asc')y+=fmL.asc-asc;else if(ao.fb==='lead')y+=M.ml-lead}else y+=M.ml-lead}
         if(y+fmL.dsc>cyL-ins+1e-6)break}
       lines.push({t:lt,r:ri,x:px0,y,rtl:prtl,an,ws:jus&&!tj?(w-lw)/nsp:0,tws:jus&&tj&&!tj.no?tj.ws:0,hy});ri+=e;
       if(ri>=pe){if(pe>=raw.length)done=true;else ri=pe+1}
-      y+=lead+(fin?P.sa:0)}
+      adv(lead+(fin?P.sa:0))}
     if(ao.va!=='top'&&lines.length>L0){const last=lines[lines.length-1].y,free=(cy1-ins)-(last+dsc),sh=ao.va==='center'?free/2:free;if(sh>0)for(let i=L0;i<lines.length;i++)lines[i].y+=sh}}
   const of=!done&&raw.slice(ri).trim()!=='';return{lines,of,c0:c0||[x0,y0+asc],end:done?raw.length:ri,isRect,b:[x0,y0,x1,y1],asc,dsc,lead,ins}}
 /* data-cont = "len:hash[:h]" of the raw text a frame was cut to by Remove Threading: its last line was mid-paragraph (justified like a non-last line, 'h' = it ended at a hyphen). Only valid while the text is unchanged. */
@@ -3899,8 +3905,9 @@ let TYCLK={t:0,n:0,x:0,y:0};
 /* Shift while dragging a type box: a square */
 const tboxQ=(a,q,sh)=>{if(!sh)return q;const dx=q.x-a.x,dy=q.y-a.y,m=Math.max(Math.abs(dx),Math.abs(dy));return{x:a.x+(dx<0?-m:m),y:a.y+(dy<0?-m:m)}};
 function areaFromObj(ob,p,vert){if(isText(ob))return false;if(ob.g.querySelector('rect,ellipse'))ensurePath(ob);const E0=eps(ob);if(E0.length!==1)return false;normalizeObj(ob);const pe=eps(ob)[0],S=getSP(pe);
-  if(!S||S.length!==1||S[0].pts.length<2){$('#hint').textContent='You must click a single path (not a compound path) to type inside it';return false}
-  const fd=spD([{pts:S[0].pts,closed:true}]),bb=pe.getBBox();beginText(ob,p,{kind:'area',vert,convert:true,frameD:fd,box:[r3(bb.x),r3(bb.y),r3(bb.width),r3(bb.height)],ph:1});return true}
+  /* build 308: a compound path works too (beyond Illustrator, which refuses it): the text flows around the holes */
+  const SS=(S||[]).filter(sp=>sp.pts.length>=2);if(!SS.length){$('#hint').textContent='You must click a closed path to type inside it';return false}
+  const fd=spD(SS.map(sp=>({pts:sp.pts,closed:true}))),bb=pe.getBBox();beginText(ob,p,{kind:'area',vert,convert:true,frameD:fd,box:[r3(bb.x),r3(bb.y),r3(bb.width),r3(bb.height)],ph:1});return true}
 function typeDown(e,p){
   const g=e.target.closest&&e.target.closest('#layer > g'),o=g&&g.__o,vert=tool==='vt'||tool==='vat'||tool==='vtp';
   if(tool==='tt'){touchDown(e,p,o);return}
@@ -10710,7 +10717,7 @@ addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||!e.altKey||e.code!=='
   const abNear=(vals,cands)=>{let best=null,T=6/z;vals.forEach(v=>cands.forEach(c=>{const d=c-v;if(Math.abs(d)<=T&&(best===null||Math.abs(d)<Math.abs(best.d)))best={d,c}}));return best};
   let D=null;
   const abLab=(x,y,t)=>{const s=1/z,g=el('g',{});g.append(el('rect',{x:x+10*s,y:y+10*s,width:(t.length*6.6+10)*s,height:18*s,fill:'#2b2b2b',rx:3*s}),el('text',{x:x+15*s,y:y+23*s,fill:'#fff','font-size':11*s,'font-family':'sans-serif'}));g.lastChild.textContent=t;return g};
-  addTool({id:'abt',name:'Artboard Tool',key:'Shift+O',svg:'<rect x="6.5" y="6.5" width="11" height="11"/><path d="M6.5 2v3M2 6.5h3M17.5 22v-3M22 17.5h-3"/>',after:'ey',
+  addTool({id:'abt',name:'Artboard Tool',key:'Shift+O',svg:'<path d="M2.5 6.5h6M6.5 2.5v6" stroke-width="1.5"/><path d="M9.5 9.5h11v6.5l-4.5 4.5h-6.5z" fill="currentColor" fill-opacity=".28"/><path d="M20.5 16h-4.5v4.5" fill="currentColor" fill-opacity=".7"/>',after:'ey',
     hint:'Artboard · drag on empty space: new artboard · click / drag an artboard: select and move it with its artwork · Shift+click: add to the selection · Ctrl+A: all · Alt+drag: copy · handles: resize · Delete: remove · double-click: Artboard Options · Enter: finish',
     cursor:'<path d="M6 3v15h15"/><path d="M3 6h15v15"/>',enter:()=>{abOver();abBar(true)},leave:()=>{peng.replaceChildren();abBar(false)},dbl:()=>abOptions(ABI),
     card:{d:'Creates and edits artboards: the separate pages of one document',m:['Drag on an empty area: a new artboard','Click an artboard to make it the active one; drag it to move it together with its artwork (the toggle in the control bar turns that off)','Alt+drag: a copy of the artboard and its artwork','Drag a handle to resize (Shift: proportional, Alt: from the centre)','Delete: remove the artboard · Enter / Esc: back to the previous tool','Double-click, or Enter in the control bar: Artboard Options · Window › Artboards lists them all'],
