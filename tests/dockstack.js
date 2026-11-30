@@ -31,7 +31,7 @@ const order=s4.f.slice().sort((a,b)=>a.i-b.i).map(f=>f.t);const gp2=await pg.eva
 await M.move(...gp2);await M.down();for(let i=1;i<=16;i++)await M.move(gp2[0]+(1350-gp2[0])*i/16,gp2[1]+(300-gp2[1])*i/16);await M.up();await pg.waitForTimeout(200);
 let s5=await st();ok('a stack dropped on the right edge docks there, same order, no grip left',JSON.stringify(s5.R)===JSON.stringify(order)&&s5.f.length===0&&s5.grips===0,{order,s5});
 /* 6. a floating stack survives a reload */
-await M.move(...hd);await M.down();for(let i=1;i<=20;i++)await M.move(hd[0]-i*20,hd[1]+i*6);await M.up();await pg.waitForTimeout(200);let s6=await st();
+await M.move(...hd);await M.down();for(let i=1;i<=20;i++)await M.move(hd[0]-i*20,hd[1]+i*6);await M.up();await pg.waitForTimeout(1200);let s6=await st();
 await pg.reload();await pg.waitForTimeout(1500);let s7=await st();
 ok('a floating stack comes back after a reload',s7.f.length===3&&s7.f.every(f=>f.k&&f.k===s7.f[0].k)&&s7.grips===1,{s6,s7});
 ok('no page errors',!H.errs.length,H.errs);

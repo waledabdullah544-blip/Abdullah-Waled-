@@ -14,7 +14,7 @@ p=await tabPos('Layers');const q=await tabPos('Properties');if(p&&q){await rawDr
 await H.pg.evaluate(()=>DK.close('layers'));await H.pg.waitForTimeout(100);let isop=await H.pg.evaluate(()=>DK.isOpen("layers"));chk("Close panel hides it",!isop,isop);
 await H.pg.evaluate(()=>DK.open('layers'));isop=await H.pg.evaluate(()=>DK.isOpen("layers"));chk("Window>Layers reopens it",isop,isop);
 // 5. persistence: float a panel, reload, still floating
-await H.pg.evaluate(()=>{DK.floatOut('layers');DK.save()});await H.pg.waitForTimeout(200);const before=await dk();
+await H.pg.evaluate(()=>{DK.floatOut('layers');DK.save()});await H.pg.waitForTimeout(1200);/* the browser writes localStorage to disk asynchronously: a reload 200 ms after the change could lose it (test timing, not the app) */const before=await dk();
 await H.pg.reload();await H.pg.waitForTimeout(900);const after=await dk();chk('Layout persists after reload',JSON.stringify(before)===JSON.stringify(after),{before,after});
 // 6. workspaces
 await H.pg.evaluate(()=>wsApply('Essentials Classic'));await H.pg.waitForTimeout(200);s=await dk();chk('Workspace "Essentials Classic" applies (Color panel docked)',s.R.flat().includes('color'),s);

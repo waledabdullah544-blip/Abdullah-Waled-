@@ -7370,7 +7370,10 @@ const sideAt=(cx,cy)=>{const nav=document.querySelector('nav'),nr=nav.getBoundin
   for(const s of['L','R']){const r=dockEl(s).getBoundingClientRect();if(DK.d[s].length&&cx>=r.left&&cx<=r.right)return s}
   const nl=document.body.classList.contains('hp-all')||nav.classList.contains('float')||nav.classList.contains('tbr')?0:nr.right,nrr=nav.classList.contains('tbr')&&!nav.classList.contains('float')?nr.left:innerWidth;
   if(cx<nl+60)return'L';if(cx>nrr-60)return'R';return null};
-function idxAt(s,cy,g){const l=DK.d[s].filter(x=>x!==g);for(let i=0;i<l.length;i++){const r=l[i].el.getBoundingClientRect();if(cy<r.top+r.height/2)return i}return l.length}
+function idxAt(s,cy,g){const l=DK.d[s].filter(x=>x!==g);
+  /* build 308: a collapsed dock - its panels are hidden, the place comes from their icons in the strip */
+  const box=x=>{if(DK.dc[s]){const I=[...dockEl(s).querySelectorAll('.dki')].filter(i=>x.t.includes(i.dataset.p)).map(i=>i.getBoundingClientRect()).filter(r=>r.height>0);if(I.length)return{top:I[0].top,height:I[I.length-1].bottom-I[0].top}}return x.el.getBoundingClientRect()};
+  for(let i=0;i<l.length;i++){const r=box(l[i]);if(cy<r.top+r.height/2)return i}return l.length}
 function clearHint(){zone.style.display='none';ind.style.display='none';document.querySelectorAll('.dkt.drop').forEach(e=>e.classList.remove('drop'))}
 function target(cx,cy,g){const mine=D&&D.G?D.G:[g],els=document.elementsFromPoint(cx,cy),t=els.find(e=>e.classList&&e.classList.contains('dkt')&&!mine.some(m=>m.el===e.parentElement));
   if(t&&t.parentElement.__g&&mine.length===1)return{k:'tab',g:t.parentElement.__g,el:t};
@@ -7392,6 +7395,8 @@ document.addEventListener('pointerdown',e=>{if(e.button!==0)return;
   /* build 304: the grip of a floating stack moves the whole stack; the dock's own top strip pulls the whole column out (Illustrator) */
   const sg=e.target.closest('.dksg');if(sg){const k=+sg.dataset.k;D={stk:k,G:stackOf(k),sx:e.clientX,sy:e.clientY,on:false};e.preventDefault();return}
   const dh=e.target.closest('#dkL>.dkhd,#dkR>.dkhd');if(dh&&!e.target.closest('.dkcb')){const s=dh.parentElement.id==='dkL'?'L':'R';if(DK.d[s].length){D={dock:s,sx:e.clientX,sy:e.clientY,on:false};e.preventDefault()}return}
+  /* build 308: an icon of a collapsed dock drags too (Illustrator): up / down reorders it in the icon strip, out of the strip it floats; a plain click still opens its panel */
+  const ic=e.target.closest('#dkL .dki,#dkR .dki');if(ic){const s=ic.closest('#dkL')?'L':'R',g=groupOf(ic.dataset.p);if(g&&DK.dc[s]&&g.m===s)D={g,tab:g.t.length>1?ic.dataset.p:null,sx:e.clientX,sy:e.clientY,on:false,icon:1};return}
   const st=e.target.closest('.dkt');if(!st)return;const g=st.parentElement.__g;if(!g)return;
   const xb=e.target.closest('.x');if(xb){DK.close(xb.dataset.x);e.preventDefault();e.stopPropagation();return}
   if(e.target.closest('.mn')){window.dkPanelMenu&&window.dkPanelMenu(g,e.target.closest('.mn'));e.preventDefault();return}
@@ -7417,20 +7422,23 @@ function dragStep(cx,cy){
       const ng=newGroup([id],{x:r.left,y:r.top,w:Math.round(r.width),h:g.h});attach(ng,'float');g=D.g=ng}
     else if(g.m!=='float'){detach(g);g.x=D.sx-60;g.y=D.sy-13;g.w=Math.round(r.width);attach(g,'float')}
     else if(g.stk)unstack(g);
-    const r2=g.el.getBoundingClientRect();D.ox=D.sx-r2.left;D.oy=D.sy-r2.top;g.el.classList.add('dkdrag')}
+    /* build 308: pulled from a collapsed (icon) dock the panel has no box yet: it appears under the pointer at the dock's width */
+    if(D.icon){g.w=Math.max(220,g.w||0,DK.dw[g.m==='float'?'R':g.m]||300);g.x=D.sx-60;g.y=D.sy-13;geom(g);D.ox=60;D.oy=13;g.el.classList.add('dkdrag')}
+    else{const r2=g.el.getBoundingClientRect();D.ox=D.sx-r2.left;D.oy=D.sy-r2.top;g.el.classList.add('dkdrag')}}
   const g=D.g;g.x=Math.round(cx-D.ox);g.y=Math.round(cy-D.oy);g.el.style.left=g.x+'px';g.el.style.top=g.y+'px';D.tg=target(cx,cy,g);hint(D.tg)}
 function endDrag(e){
   if(R){R=null;if(R0g&&R0g.stk)stacksLayout();chg();return}if(Z){Z=null;chg();return}if(!D)return;const d=D;D=null;if(d.raf)cancelAnimationFrame(d.raf);if(!d.on)return;
+  if(d.icon){const sw=ev=>{ev.stopImmediatePropagation();ev.preventDefault()};document.addEventListener('click',sw,{capture:true,once:true});setTimeout(()=>document.removeEventListener('click',sw,true),60)}
   if(d.ev)dragStepFinal(d);
   if(d.stk){const G=d.G,tg=d.tg;G.forEach(g=>g.el.classList.remove('dkdrag'));clearHint();
-    if(tg&&tg.k==='dock'){G.forEach((g,i)=>{detach(g);g.stk=0;g.si=0;attach(g,tg.s,tg.i+i)});if(DK.dc[tg.s])DK.dc[tg.s]=false}
+    if(tg&&tg.k==='dock'){G.forEach((g,i)=>{detach(g);g.stk=0;g.si=0;attach(g,tg.s,tg.i+i)})/* build 308: a collapsed dock stays collapsed - the panels join it as icons (Illustrator) */}
     else if(tg&&tg.k==='stack')joinStack(tg.g,G,tg.after);
     else{const h0=G[0];clampG(h0);stacksLayout()}
     stacksLayout();layout();chg();return}
   const g=d.g,tg=d.tg;g.el.classList.remove('dkdrag');clearHint();
   if(tg&&tg.k==='stack'){joinStack(tg.g,[g],tg.after);layout();chg();return}
   if(tg&&tg.k==='tab'){const T=tg.g;g.t.forEach(id=>{if(!T.t.includes(id))T.t.push(id)});T.a=g.a;detach(g);strip(T);body(T);T.c=false;geom(T);const p=DK.P[T.a];if(p.refresh)p.refresh()}
-  else if(tg&&tg.k==='dock'){detach(g);attach(g,tg.s,tg.i);if(DK.dc[tg.s]){DK.dc[tg.s]=false}}
+  else if(tg&&tg.k==='dock'){detach(g);attach(g,tg.s,tg.i);if(DK.dc[tg.s])flyClose()}
   else{clampG(g);geom(g)}
   layout();chg()}
 function dragStepFinal(d){const keep=D;D=d;try{dragStep(d.ev.x,d.ev.y)}finally{D=keep}}
