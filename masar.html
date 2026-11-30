@@ -2912,7 +2912,8 @@ function boolArrange(FL,CL,gap,snap){
   negs.forEach(n=>{const q=nodes[tail(n.hs[0])];let best=null;pos.forEach((c,i)=>{if(c.comp===n.comp||!inCyc(q,c))return;if(!best||c.area<best.c.area)best={c,i}});if(best){FC[best.i].cycles.push(n);fo[C.indexOf(n)]=best.i}});
   const seqOf=c=>c.hs.map(h=>({e:E[h>>1].e,f:!(h&1)}));
   /* which shapes cover each cell (a point inside it is tested against every shape) */
-  FC.forEach(fc=>{const q=boolInterior({rings:fc.cycles.map(c=>({pts:c.P}))});fc.q=q;fc.sig=q?FL.reduce((a,S,i)=>boolIn(q,S)?a.concat(i):a,[]):[];fc.key=fc.sig.join(',')});
+  FC.forEach(fc=>{const q=boolInterior({rings:fc.cycles.map(c=>({pts:c.P}))});fc.q=q;fc.sig=q?FL.reduce((a,S,i)=>boolIn(q,S)?a.concat(i):a,[]):[];fc.key=fc.sig.join(',');
+    /* build 307: a closed area that no shape covers - between lines, between shapes, a shape and a line, the hole in a ring of shapes - is a region too (Illustrator) */if(!fc.key&&q)fc.key='L'+fc.id});
   const fof=h=>fo[cyc[h]];
   /* two cells with the same cover are one region: the line between them is only a crossing inside ONE shape (a compound path over itself) */
   const gp=FC.map((_,i)=>i),gf=i=>{while(gp[i]!==i){gp[i]=gp[gp[i]];i=gp[i]}return i};
@@ -4487,9 +4488,16 @@ function pcMove(e){const evs=e.getCoalescedEvents?e.getCoalescedEvents():[];st.p
   let css='';for(const k in mk)css+='#cv.pc.'+k+'{cursor:url("data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'>"+base+mk[k]+'</svg>')+'") 3 25,crosshair}';
   const t=document.createElement('style');t.textContent=css;document.head.appendChild(t)})();
 /* Alt temporarily switches the Pencil to the Smooth tool when that option is on */
-let PCTMP=false;
-addEventListener('keydown',e=>{if(e.key==='Alt'&&!e.repeat&&tool==='pc'&&PCO.altSm&&!st){e.preventDefault();PCTMP=true;setTool('sm')}},true);
-addEventListener('keyup',e=>{if(e.key==='Alt'&&PCTMP){PCTMP=false;if(st&&st.mode)return;setTool('pc')}},true);
+/* build 307: also the Paintbrush and the Blob Brush (Illustrator); the tool comes back when Alt is released - after the smoothing drag if Alt is let go during it */
+let PCTMP=false,PCBACK=null;
+addEventListener('keydown',e=>{if(e.key!=='Alt'||e.repeat||st||PCTMP)return;if((tool==='pc'&&PCO.altSm)||tool==='br'||tool==='bb'){e.preventDefault();PCTMP=true;PCBACK=tool;setTool('sm')}},true);
+const pcBack=()=>{if(!PCBACK)return;const t=PCBACK;PCBACK=null;PCTMP=false;if(tool==='sm')setTool(t)};
+addEventListener('keyup',e=>{if(e.key==='Alt'&&PCTMP){PCTMP=false;if(st&&st.mode)return;pcBack()}},true);
+addEventListener('pointerup',()=>{if(PCBACK&&!PCTMP)setTimeout(()=>{if(!(st&&st.mode))pcBack()},0)},true);
+addEventListener('blur',()=>{if(PCBACK){PCTMP=false;pcBack()}});
+/* build 307: a bare Alt press must not move the focus to the browser's menu (Windows Chrome / Edge) - the next key would go to the browser instead of Masar */
+addEventListener('keydown',e=>{if(e.key==='Alt'&&!/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))e.preventDefault()});
+addEventListener('keyup',e=>{if(e.key==='Alt'&&!/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))e.preventDefault()});
 
 /* ---------- Live rectangle / ellipse geometry, shape-drag keys, corner widgets ---------- */
 function liveSet(o,x,y,w,h){const e=o.g.firstElementChild,n=r3;w=Math.max(w,.01);h=Math.max(h,.01);
@@ -10028,7 +10036,7 @@ function sbFaces(L){const FL=[],own=[],CL=[],cuts=[];
     if(G.cut){if(G.opens.length){CL.push(...G.opens);cuts.push(o)}continue}/* an open line without fill cuts the shapes it crosses; it is not a region and is never changed */
     const Fo={rings:G.rings,rule:G.rule,o};if(boolEmpty(Fo))continue;FL.push(Fo);own.push(o)}/* not the signed area: a figure-8 has lobes that cancel out */
   const gap=SB.gap?({small:2,medium:4,large:12}[SB.gapLen]||+SB.gapCustom||0):0;
-  const A=FL.length?boolArrange(FL,CL,gap,0.03):{faces:[],union:()=>({rings:[],loops:[],rule:'evenodd'}),parts:s=>[[...s]]};
+  const A=FL.length||CL.length>1||(CL.length&&CL.some(r=>r.pts.length>2))?boolArrange(FL,CL,gap,0.03):{faces:[],union:()=>({rings:[],loops:[],rule:'evenodd'}),parts:s=>[[...s]]};
   const faces=A.faces.map(f=>({id:f.id,ids:f.ids,F:f.F,sig:f.sig,src:own[f.sig[f.sig.length-1]],box:boolBox(f.F),pt:f.q,d:spD((f.F.loops||[]).map(N=>({pts:N,closed:true})))}));
   faces.union=A.union;faces.parts=A.parts;faces.own=own;faces.cuts=cuts;return faces}
 function sbCache(){const L=objs.filter(o=>sbSrc().includes(o)),key=L.map(o=>oid(o)).join()+'|'+hi+'|'+objs.length+'|'+SB.open+'|'+SB.gap+SB.gapLen+SB.gapCustom;if(SBC&&SBC.key===key)return SBC;const faces=L.length?sbFaces(L):[];SBC={key,L,own:faces.own||[],cuts:faces.cuts||[],faces};return SBC}
@@ -10036,14 +10044,18 @@ const sbAt=(p)=>{const C=sbCache();for(let i=C.faces.length-1;i>=0;i--){const f=
 function sbPattern(){const md=document.getElementById('mdefs');if(!md||md.querySelector('#sbdots'))return;const p=el('pattern',{id:'sbdots',width:4,height:4,patternUnits:'userSpaceOnUse'});p.innerHTML='<rect width="4" height="4" fill="rgba(255,255,255,.35)"/><circle cx="1" cy="1" r="1" fill="#555"/><circle cx="3" cy="3" r="1" fill="#555"/>';md.appendChild(p)}
 const sbShow=(faces,del)=>{peng.replaceChildren();if(!faces.length)return;sbPattern();const g=el('g',{'pointer-events':'none'}),s=1/z;faces.forEach(f=>{g.append(el('path',{d:f.d,fill:SB.fill?'url(#sbdots)':'none','fill-rule':'evenodd',stroke:SB.hc,'stroke-width':1.5*s}))});peng.append(g)};/* build 295: delete mode uses the same highlight (Illustrator): only the cursor shows the minus */
 /* the colour / style the new shape takes */
-function sbStyleSrc(faces){return(faces[0]||{}).src}
+function sbStyleSrc(faces){return(faces.find(f=>f.src)||{}).src}/* build 307: an enclosed empty area has no source - the first region that has one gives the style */
 function sbApply(kind,faces){const C=sbCache(),hitS=new Set(faces),U=C.faces.union(faces),L=C.own,keep=[];let made=null;
   if(sbEmpty(U))return;
   /* build 302: only the shapes that cover a region you used change, and they only lose that region (Illustrator: the pieces follow the overlaps).
      Every other overlap stays as it was drawn, so the next Shape Builder step still sees the same regions - the old way cut away every hidden part,
      and a later Alt+click on an overlap deleted the whole shape on top */
   const inv=new Set();faces.forEach(f=>f.sig.forEach(i=>inv.add(i)));
-  if(kind!=='del'){const ref=sbStyleSrc(faces),top=L[Math.max(...inv)]||L[L.length-1];made=OP.clone(ref);boolApply(made,U,ref);if(SB.pick==='swatch'){const e=fillables(made)[0];if(e&&DEF.fill){e.setAttribute('fill',DEF.fill);e.removeAttribute('data-grad')}}objs.splice(objs.indexOf(top)+1,0,made)}
+  if(kind!=='del'&&!sbStyleSrc(faces)){/* build 307: only areas enclosed by lines (no shape under them): a new shape in the current fill, with the stroke of the lines; it goes under the lines */
+    const ln=C.cuts[0],le=ln&&fillables(ln)[0],sk=le?le.getAttribute('stroke')||'#000':(DEF.stroke||'#000'),sw=le?le.getAttribute('stroke-width')||'1':'1';
+    const base=add('<path d="M0 0" fill="'+(DEF.fill||'none')+'" stroke="'+sk+'" stroke-width="'+sw+'"/>');objs.splice(objs.indexOf(base),1);boolApply(base,U,base);made=base;
+    const under=Math.min(...C.cuts.map(c=>objs.indexOf(c)).filter(i=>i>=0),...L.filter((o,i)=>!inv.has(i)).map(o=>objs.indexOf(o)).filter(i=>i>=0).concat(objs.length));objs.splice(Math.max(0,isFinite(under)?under:objs.length),0,made)}
+  else if(kind!=='del'){const ref=sbStyleSrc(faces),top=L[Math.max(...inv)]||L[L.length-1];made=OP.clone(ref);boolApply(made,U,ref);if(SB.pick==='swatch'){const e=fillables(made)[0];if(e&&DEF.fill){e.setAttribute('fill',DEF.fill);e.removeAttribute('data-grad')}}objs.splice(objs.indexOf(top)+1,0,made)}
   L.forEach((o,oi)=>{if(!inv.has(oi)){keep.push(o);return}/* untouched: exactly as it was (a live rectangle stays live) */
     const mine=C.faces.filter(f=>!hitS.has(f)&&f.sig.includes(oi));if(!mine.length){sbDel(o);return}
     /* pieces that only meet across a cutting line stay separate shapes (the first keeps the original, the others are copies of it) */
@@ -11665,10 +11677,10 @@ document.body.appendChild(W);
 const S={c:false,m:'ft'};window.FTW=S;
 const sync=()=>{W.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k==='c'?S.c:b.dataset.k===S.m));W.querySelector('[data-k=c]').disabled=S.m!=='ft';W.querySelector('[data-k=c]').style.opacity=S.m!=='ft'?.4:1};
 W.addEventListener('pointerdown',e=>e.stopPropagation());
-W.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.k==='c')S.c=!S.c;else S.m=b.dataset.k;sync();
+W.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.k==='c')S.c=!S.c;else S.m=b.dataset.k;sync();try{draw()}catch(_){}
   $('#hint').textContent={ft:'Free Transform: drag a handle to scale, outside a corner to rotate',pd:'Perspective Distort: drag a corner handle',fd:'Free Distort: drag any corner handle'}[S.m]+(S.c&&S.m==='ft'?' · Constrain on':'')});
 sync();
-const place=()=>{const on=tool==='ft'&&sel.size>0;W.style.display=on?'flex':'none';if(!on)return;const r=cv.getBoundingClientRect();W.style.left=(r.left+10)+'px';W.style.top=(r.top+10)+'px'};
+const place=()=>{const on=tool==='ft'&&sel.size>0;W.style.display=on?'flex':'none';if(!on)return;/* build 307: Free Distort / Perspective Distort show only the four corner handles (Illustrator) */if(S.m!=='ft')document.querySelectorAll('#selg [data-h="n"],#selg [data-h="e"],#selg [data-h="s"],#selg [data-h="w"]').forEach(h=>h.style.display='none');const r=cv.getBoundingClientRect();W.style.left=(r.left+10)+'px';W.style.top=(r.top+10)+'px'};
 {const _d=draw;draw=function(){const r=_d.apply(this,arguments);try{place()}catch(_){}return r}}
 addEventListener('resize',place);
 /* the modes are applied by giving the events the modifiers Illustrator would need (Ctrl = distort, Ctrl+Alt+Shift = perspective, Shift = constrain) */

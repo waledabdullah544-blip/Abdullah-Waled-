@@ -46,11 +46,14 @@ const log=await pg.evaluate((OPS)=>{
   const hitC=new Set(op.pts.map(([x,y])=>C[idx(x,y)]).filter(c=>c>=0));
   const styleTop=op.pts.map(([x,y])=>G[idx(x,y)]).find(g=>g&&g.top>=0);const mcol=styleTop?before[styleTop.top]:null;
   if(op.dbg){op.dbg.forEach(([x,y])=>{const g=G[idx(x,y)];const f=SBX.at({x,y});log.push({dbg:[x,y],sig:g&&g.s,top:g&&objs[g.top]&&objs[g.top].nm,face:f&&{src:f.src.nm,sig:f.sig.map(i=>SBX.cache().own[i].nm),box:f.box.map(Math.round)}})})}
+  /* build 307: an enclosed empty area the drag passes through is a region too (Illustrator) - it joins the merge */
+  const gapP=faces.filter(f=>!f.sig.length).map(f=>new Path2D(f.d)),gcx=document.createElement('canvas').getContext('2d');
   let err=null;try{if(faces.length)SBX.apply(op.k,faces)}catch(e){err=String(e&&e.stack||e).slice(0,300)}
   sel=new Set(objs);
   const A=grid(),after=objs.map(col);let wrong=0,ov=0,ex=[];
   for(let i=0;i<G.length;i++){if(E[i])continue;const g=G[i],a=A[i];let exp=null;
     if(g.top>=0){if(hitC.has(C[i]))exp=op.k==='del'?null:(op.k==='merge'?mcol:before[g.top]);else exp=before[g.top]}
+    else if(op.k==='merge'&&gapP.some(q=>gcx.isPointInPath(q,g.x,g.y,'evenodd')))exp=mcol;
     const got=a.top>=0?after[a.top]:null;if(exp!==got){wrong++;if(ex.length<6)ex.push([g.x,g.y,exp,got])}
     if((a.s.match(/1/g)||[]).length>1)ov++}
   const anchors=objs.reduce((t,o)=>t+[...o.g.querySelectorAll('path')].reduce((u,p)=>u+((p.getAttribute('d')||'').match(/[MLCQAHVSZ]/gi)||[]).length,0),0);
