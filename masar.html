@@ -12833,7 +12833,10 @@ const errOf=async r=>{let m='';try{const j=await r.json();m=j.msg||j.message||j.
 async function auth(path,body,tok){const c=cfg();const r=await fetch(c.url+'/auth/v1/'+path,{method:'POST',headers:{'apikey':c.key,'Content-Type':'application/json',...(tok?{'Authorization':'Bearer '+tok}:{})},body:JSON.stringify(body||{})});if(!r.ok)throw await errOf(r);return r.status===204?{}:r.json().catch(()=>({}))}
 let RENEW=null;/* one renewal at a time: refresh tokens are single-use */
 async function token(){if(!S)throw new Error('Sign in to Masar Cloud first.');if(Date.now()>S.exp){/* sign out only when the server says the session is no longer valid; a network or server outage keeps the customer signed in */
-  RENEW=RENEW||auth('token?grant_type=refresh_token',{refresh_token:S.rt}).then(d=>{saveS(sess(d))},e=>{if(e&&(e.status===400||e.status===401||e.status===403))saveS(null);else throw new Error('Masar Cloud is not reachable right now. Check your internet connection.')}).finally(()=>{RENEW=null});await RENEW;if(!S)throw new Error('Your Masar Cloud session ended. Please sign in again.')}return S.at}
+  /* build 308: refresh tokens rotate - another tab (or this one before a reload) may already have renewed the session; a newer one in storage is used before giving up */
+  const stored=()=>{try{return JSON.parse(localStorage.getItem(SK)||'null')}catch(_){return null}};
+  const renew=rt=>auth('token?grant_type=refresh_token',{refresh_token:rt});
+  RENEW=RENEW||renew(S.rt).catch(e=>{const n=stored();if(e&&(e.status===400||e.status===401||e.status===403)&&n&&n.rt&&n.rt!==S.rt){S=n;return Date.now()<n.exp?{__keep:n}:renew(n.rt)}throw e}).then(d=>{if(d&&d.__keep)saveS(d.__keep);else saveS(sess(d))},e=>{if(e&&(e.status===400||e.status===401||e.status===403))saveS(null);else throw new Error('Masar Cloud is not reachable right now. Check your internet connection.')}).finally(()=>{RENEW=null});await RENEW;if(!S)throw new Error('Your Masar Cloud session ended. Please sign in again.')}return S.at}
 async function rest(method,path,body,prefer){const c=cfg();const go=async t=>fetch(c.url+'/rest/v1/'+path,{method,headers:{'apikey':c.key,'Authorization':'Bearer '+t,'Content-Type':'application/json',...(prefer?{'Prefer':prefer}:{})},body:body==null?undefined:JSON.stringify(body)});
   let r=await go(await token());if(r.status===401&&S){S.exp=0;r=await go(await token())}if(!r.ok)throw await errOf(r);if(r.status===204)return null;const t=await r.text();return t?JSON.parse(t):null}
 const enc=encodeURIComponent,COLS='id,name,size,thumb,updated_at,project_id,owner,owner_email';
@@ -12842,8 +12845,9 @@ const API={
   signUp:async(email,pw)=>{const d=await auth('signup',{email,password:pw});if(d.access_token){saveS(sess(d));return'in'}return'confirm'},
   recover:email=>auth('recover',{email}),
   signOut:async()=>{try{if(S)await auth('logout',{},S.at)}catch(_){}saveS(null);window.DOCCLOUD=null},
-  mine:()=>rest('GET','files?select='+COLS+'&owner=eq.'+S.id+'&deleted_at=is.null&order=updated_at.desc'),
-  shared:()=>rest('GET','files?select='+COLS+'&owner=neq.'+S.id+'&deleted_at=is.null&order=updated_at.desc'),
+  /* build 308: the session is checked (and renewed) before its id is read - no TypeError when signed out */
+  mine:async()=>{await token();return rest('GET','files?select='+COLS+'&owner=eq.'+S.id+'&deleted_at=is.null&order=updated_at.desc')},
+  shared:async()=>{await token();return rest('GET','files?select='+COLS+'&owner=neq.'+S.id+'&deleted_at=is.null&order=updated_at.desc')},
   trash:()=>rest('GET','files?select='+COLS+',deleted_at&owner=eq.'+S.id+'&deleted_at=not.is.null&order=deleted_at.desc'),
   get:id=>rest('GET','files?select=id,name,data,project_id,owner&id=eq.'+enc(id)).then(a=>a&&a[0]),
   create:f=>rest('POST','files?select=id',f,'return=representation').then(a=>a&&a[0]),
@@ -14303,7 +14307,7 @@ function openSearch(b){close();pop.innerHTML='<input id="mbq" type="search" plac
     const W=s.split(/\s+/);hits=ALL.filter(h=>{const tx=(h.t+' '+h.p).toLowerCase();return W.every(w=>tx.includes(w))}).sort((a,b)=>(a.t.toLowerCase().startsWith(s)?0:1)-(b.t.toLowerCase().startsWith(s)?0:1)||a.t.length-b.t.length).slice(0,14);cur=0;
     res.innerHTML=hits.length?hits.map((h,k)=>{const on=h.i?enOf(h.i):true;return'<button type="button" data-k="'+k+'" class="'+(k===cur?'cur':'')+'"'+(on?'':' disabled')+'><span>'+h.t.replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;')+'</span><small>'+h.p+(h.k?' · '+h.k:'')+'</small></button>'}).join(''):'<div class="mbh">No results</div>'};
   q.addEventListener('input',show);q.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){close();return}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();cur=Math.max(0,Math.min(hits.length-1,cur+(e.key==='ArrowDown'?1:-1)));res.querySelectorAll('button').forEach((x,k)=>x.classList.toggle('cur',k===cur))}if(e.key==='Enter'){e.preventDefault();const h=hits[cur];if(h&&(!h.i||enOf(h.i)))run(h)}});
-  res.addEventListener('click',e=>{const x=e.target.closest('button[data-k]');if(x&&!x.disabled)run(hits[+x.dataset.k])});show();setTimeout(()=>q.focus(),0)}
+  res.addEventListener('click',e=>{const x=e.target.closest('button[data-k]');if(x&&!x.disabled)run(hits[+x.dataset.k])});show();q.focus();setTimeout(()=>{if(document.activeElement!==q)q.focus()},0)/* build 308: focused at once - the first letters typed right after the click are not lost */}
 function wsItems(){const W=(MENUS.find(m=>m[0]==='Window')||[])[1];if(!W)return[];const it=W().find(i=>i&&T(i)==='Workspace');return it&&it.sub?it.sub():[]}
 function openWs(b){close();pop.classList.remove('srch');const L=wsItems();pop.innerHTML=L.map((i,k)=>!i||i.sep||!T(i)?'<hr>':'<button type="button" data-k="'+k+'"'+(enOf(i)?'':' disabled')+'><i>'+((typeof i.c==='function'?i.c():i.c)?'✓':'')+'</i><span>'+T(i)+'</span></button>').join('');place(b);
   pop.onclick=e=>{const x=e.target.closest('button[data-k]');if(!x||x.disabled)return;const i=L[+x.dataset.k];close();try{i.f()}catch(err){console.error(err)}upd()}}

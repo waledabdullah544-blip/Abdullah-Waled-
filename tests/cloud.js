@@ -1,6 +1,6 @@
 const L=require('./lib.js'),M=require('./cloudmock.js');
 (async()=>{const {srv,url}=await M.start();let bad=0;const ok=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(x?' '+x:''));if(!c)bad++};
-const boot=async()=>{const H=await L.open(),pg=H.pg;await pg.addInitScript(u=>{localStorage.setItem('masar.cloud.cfg',JSON.stringify({url:u,key:'anon-key-for-tests'}))},url);await pg.reload();await pg.waitForTimeout(600);return H};
+const boot=async()=>{const H=await L.open(),pg=H.pg;await pg.evaluate(u=>{localStorage.setItem('masar.cloud.cfg',JSON.stringify({url:u,key:'anon-key-for-tests'}))},url);await pg.waitForTimeout(300);await pg.reload();await pg.waitForTimeout(600);return H};/* no addInitScript touching localStorage: see lib.js */
 const A=await boot(),pa=A.pg;
 ok('a connected copy asks to sign in first (no account = no app)',await pa.evaluate(()=>document.getElementById('paywall').classList.contains('on')&&document.getElementById('paywall').dataset.mode==='signin'));
 await pa.click('#paywall [data-pw=email]');await pa.waitForTimeout(150);await pa.fill('.fxb [data-k="e"]','ali@example.com');await pa.fill('.fxb [data-k="p"]','secret123');await pa.click('.fxb button:has-text("Create account")');await pa.waitForTimeout(500);
@@ -39,7 +39,7 @@ await pa.evaluate(()=>HOME.open('projects'));await pa.waitForTimeout(300);await 
 ok('New cloud project',srv.T.projects.length===1&&srv.T.projects[0].name==='Client A');
 // session expiry -> refresh token
 await pa.evaluate(()=>{const s=JSON.parse(localStorage.getItem('masar.cloud.session'));s.exp=0;localStorage.setItem('masar.cloud.session',JSON.stringify(s))});await pa.waitForTimeout(1500);await pa.reload();await pa.waitForTimeout(600);
-await pa.waitForFunction(()=>window.MCLOUD&&MCLOUD.signedIn(),null,{timeout:3000}).catch(()=>{});
+await pa.waitForFunction(()=>window.MCLOUD&&MCLOUD.signedIn(),null,{timeout:10000}).catch(()=>{});
 const nRef0=srv.log.filter(l=>/refresh_token/.test(l)).length;
 ok('the session survives a reload and refreshes itself',await pa.evaluate(async()=>{const L=await MCLOUD.api.mine();return MCLOUD.signedIn()&&L.length===1}));
 ok('only one renewal request even when several calls need a token',srv.log.filter(l=>/refresh_token/.test(l)).length-nRef0<=1);

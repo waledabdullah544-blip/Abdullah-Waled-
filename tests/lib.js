@@ -1,8 +1,10 @@
 const {chromium}=require('playwright');
 exports.open=async(o)=>{const b=await chromium.launch(o&&o.launch),pg=await b.newPage(Object.assign({viewport:{width:1500,height:900}},o&&o.page));const errs=[];
 pg.on('pageerror',e=>errs.push(String(e)));
-if(!(o&&o.home))await pg.addInitScript(()=>{try{if(localStorage.getItem('masar.home.start')==null)localStorage.setItem('masar.home.start','0')}catch(_){}});
 await pg.goto('file://'+require('path').resolve(__dirname,'../masar.html'));await pg.waitForTimeout(700);
+/* no Home screen for the tests: set from the page, then reload. Not with addInitScript - touching localStorage in an init script makes Chromium (file://) drop the page's later
+   localStorage writes on the next reload (dock layout, cloud session, shortcuts... were "lost" by the tests, never in the app) */
+if(!(o&&o.home)){const need=await pg.evaluate(()=>{try{if(localStorage.getItem('masar.home.start')==null){localStorage.setItem('masar.home.start','0');return true}}catch(_){}return false});if(need){await pg.waitForTimeout(300);await pg.reload();await pg.waitForTimeout(700)}}
 await pg.evaluate(()=>{});const r=await pg.evaluate(()=>{const c=document.getElementById('cv').getBoundingClientRect();return{x:c.left,y:c.top,w:c.width,h:c.height}});
 const H={pg,b,errs,R:r,
  key:async k=>{await pg.keyboard.press(k);await pg.waitForTimeout(40)},
