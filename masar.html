@@ -781,15 +781,19 @@ function getSP(pe){const d=pe.getAttribute('d')||'';if(pe.__sp===undefined||(pe.
 function writeSP(pe){const _d=spD(pe.__sp);pe.setAttribute('d',_d);pe.__spd=_d;pe.removeAttribute('data-shape');pe.removeAttribute('data-p');pe.removeAttribute('data-lcb');pe.removeAttribute('data-lcr');pe.removeAttribute('data-cu');pe.removeAttribute('data-xf')}
 function touch(ob){if(ob.g.querySelector('path[data-tprev]'))tprSync(ob);if(ob.__nest){if(ob.__par&&ob.__par.g.isConnected)touch(ob.__par);return}if(ob.g.querySelector('[data-bc]')&&typeof brRender==='function')brRender(ob);if(!ob.__in&&!ob.__ar&&!ted_s){const fr=ob.g.querySelector('path[data-tpath="frame"]');if(fr&&ob.__fd!==undefined&&fr.getAttribute('d')!==ob.__fd&&typeof areaReflow==='function'){areaReflow(ob);return}if(fr)ob.__fd=fr.getAttribute('d')}ob.bb=BBX(ob);apply(ob)}
 function ensurePath(ob){
-  ob.g.querySelectorAll('rect,ellipse').forEach(e=>{
-    const a=n=>parseFloat(e.getAttribute(n)||0),Q=(x,y,i,o)=>({x,y,i,o});let S;
-    if(e.tagName==='rect'){const x=a('x'),y=a('y'),w=a('width'),h=a('height');S=[{closed:true,pts:[Q(x,y,null,null),Q(x+w,y,null,null),Q(x+w,y+h,null,null),Q(x,y+h,null,null)]}]}
+  /* build 307: circle / line / polyline / polygon too (imported art) - Blend, Shape Builder and anchor editing need paths */
+  ob.g.querySelectorAll('rect,ellipse,circle,line,polyline,polygon').forEach(e=>{
+    const a=n=>parseFloat(e.getAttribute(n==='rx'||n==='ry'?(e.tagName==='circle'?'r':n):n)||0),Q=(x,y,i,o)=>({x,y,i,o});let S;
+    if(e.closest('defs,clipPath,mask,pattern,symbol,marker'))return;
+    if(e.tagName==='line')S=[{closed:false,pts:[Q(a('x1'),a('y1'),null,null),Q(a('x2'),a('y2'),null,null)]}];
+    else if(e.tagName==='polyline'||e.tagName==='polygon'){const n=(e.getAttribute('points')||'').trim().split(/[\s,]+/).map(Number).filter(v=>!isNaN(v)),P=[];for(let i=0;i+1<n.length;i+=2)P.push(Q(n[i],n[i+1],null,null));if(P.length<2)return;S=[{closed:e.tagName==='polygon',pts:P}]}
+    else if(e.tagName==='rect'){const x=a('x'),y=a('y'),w=a('width'),h=a('height');S=[{closed:true,pts:[Q(x,y,null,null),Q(x+w,y,null,null),Q(x+w,y+h,null,null),Q(x,y+h,null,null)]}]}
     else{const cx=a('cx'),cy=a('cy'),rx=a('rx'),ry=a('ry'),k=.5522847498;
       S=[{closed:true,pts:[Q(cx+rx,cy,[cx+rx,cy-k*ry],[cx+rx,cy+k*ry]),Q(cx,cy+ry,[cx+k*rx,cy+ry],[cx-k*rx,cy+ry]),Q(cx-rx,cy,[cx-rx,cy+k*ry],[cx-rx,cy-k*ry]),Q(cx,cy-ry,[cx-k*rx,cy-ry],[cx+k*rx,cy-ry])]}]}
     S.forEach(sp=>sp.pts.forEach(q=>{q.x=r3(q.x);q.y=r3(q.y);if(q.i)q.i=[r3(q.i[0]),r3(q.i[1])];if(q.o)q.o=[r3(q.o[0]),r3(q.o[1])]}));
-    const pe=el('path',{});[...e.attributes].forEach(at=>{if(!['x','y','width','height','cx','cy','rx','ry'].includes(at.name))pe.setAttribute(at.name,at.value)});
+    const pe=el('path',{});[...e.attributes].forEach(at=>{if(!['x','y','width','height','cx','cy','rx','ry','r','x1','y1','x2','y2','points'].includes(at.name))pe.setAttribute(at.name,at.value)});
     pe.__sp=S;pe.setAttribute('d',spD(S));
-    if(e.parentElement&&e.parentElement.children.length===1){/* keep it a live shape until its anchors are actually edited (also inside a group) */
+    if(e.parentElement&&e.parentElement.children.length===1&&/^(rect|ellipse|circle)$/.test(e.tagName)){/* keep it a live shape until its anchors are actually edited (also inside a group) */
       if(e.tagName==='rect'){pe.setAttribute('data-shape','rr');pe.setAttribute('data-p',JSON.stringify({x:r3(a('x')),y:r3(a('y')),w:r3(a('width')),h:r3(a('height')),r:0}))}
       else{pe.setAttribute('data-shape','ell');pe.setAttribute('data-p',JSON.stringify({x:r3(a('cx')-a('rx')),y:r3(a('cy')-a('ry')),w:r3(2*a('rx')),h:r3(2*a('ry')),s:0,e:360}))}}
     e.replaceWith(pe)});
@@ -3782,7 +3786,15 @@ function buildTextEx0(raw,E){
         out+='<tspan x="'+r3(ax)+'" y="'+r3(ay)+'" data-r="'+i+'"'+(vis?'':(i>=k||dc>PL?' display="none"':' visibility="hidden"'))+(ru?' rotate="'+r3(ru)+'"':'')+(vyg!==1?' font-size="'+fsz+'"':'')+'>'+ci(i)+'</tspan>';
         if(vis&&(txt[i].trim()!==''||Y.ul||Y.st))glyphs+='<text data-fx="'+i+'" transform="matrix('+r5(ma)+' '+r5(mb)+' '+r5(mc)+' '+r5(md)+' '+r3(q.x)+' '+r3(q.y)+')" x="'+r3(hx)+'" y="'+r3(ly)+'"'+faG(i)+(Y.cr?' rotate="'+Y.cr+'"':'')+fsG(i)+'>'+esc(txt[i])+'</text>'}
       return head.replace('<text ','<text data-fxm="1" fill-opacity="0" stroke-opacity="0" ')+out+'</text>'+E.pathHtml+rvH+'<g class="tpfx" pointer-events="none">'+glyphs+'</g>'}
-    let body='<textPath href="#tp0" startOffset="'+r3(tp.s)+'" data-r="0"'+shs+'>'+rtx(0,k)+'</textPath>';
+    /* build 307: Touch Type on path type (Illustrator): a touched character gets its own tspan - dx along the path, dy across it, rotate on top of the path's angle, font-size = its scale;
+       the next character takes the move back (dx / dy shift every following character in SVG), so only that one character moves */
+    const rtxTT=(a,b)=>{if(!hasTT)return rtx(a,b);let out='',i=a,bx=0,by=0;
+      while(i<b){let j=i;while(j<b&&!tt[j])j++;if(j>i){const back=(bx||by)?'<tspan'+(bx?' dx="'+r3(-bx)+'"':'')+(by?' dy="'+r3(-by)+'"':'')+'>':'';out+=back?back+rtx(i,j)+'</tspan>':rtx(i,j);bx=0;by=0;i=j;continue}
+        const T=tt[i],dx=(T.dx||0)-bx,dy=(T.dy||0)-by,sc=(T.sy||1),sxr=(T.sx||1)/(T.sy||1),r=(T.r||0)+(Y.cr||0),c=txt.slice(i,i+1),cw=LWn(c)*(T.sx||1)*hxg;
+        out+='<tspan'+(dx?' dx="'+r3(dx)+'"':'')+(dy?' dy="'+r3(dy)+'"':'')+(r?' rotate="'+r3(r)+'"':'')+(sc!==1?' font-size="'+r3(size*vyg*sc)+'"':'')+(Math.abs(sxr-1)>1e-4&&cw>0?' textLength="'+r3(cw)+'" lengthAdjust="spacingAndGlyphs"':'')+' data-ttc="'+i+'">'+(rg(i)?rnTs(rg(i),c,{rot:r,ls:tp.sp}):esc(c))+'</tspan>';
+        bx=T.dx||0;by=T.dy||0;i++}
+      if(bx||by)out+='<tspan'+(bx?' dx="'+r3(-bx)+'"':'')+(by?' dy="'+r3(-by)+'"':'')+'></tspan>';return out};
+    let body='<textPath href="#tp0" startOffset="'+r3(tp.s)+'" data-r="0"'+shs+'>'+rtxTT(0,k)+'</textPath>';
     /* the overflow text stays in data-raw but is not rendered (display:none), so it cannot inflate the bounds or the hit area */
     if(k<n)body+='<textPath href="#tp0" startOffset="'+r3(tp.s+wp(k))+'" display="none" data-r="'+k+'"'+shs+'>'+rtx(k,n)+'</textPath>';
     return head+body+'</text>'+E.pathHtml+rvH}
@@ -3920,15 +3932,19 @@ function ttIdxOf(o,key){const t=o.g.querySelector('text');if(t.getAttribute('dat
 function touchDown(e,p,o){
   st=null;const hw=e.target.dataset&&e.target.dataset.ttw;
   if(hw&&TTSEL&&TTSEL.o.g.isConnected){const{o:to,key}=TTSEL,tx=to.g.querySelector('text'),tt=JSON.parse(tx.getAttribute('data-tt')||'{}'),ti=ttIdxOf(to,key);if(ti<0)return;const ex=tx.getExtentOfChar(ti),sp0=tx.getStartPositionOfChar(ti);
-    st={p,moved:false,mode:'ttype',o:to,idx:ti,key,tt,h:hw,start:{dx:0,dy:0,r:0,sx:1,sy:1,...(tt[key]||{})},ex:{x:ex.x,y:ex.y,w:ex.width,h:ex.height},org:[sp0.x,sp0.y]};return}
-  if(!o||!isText(o)){if(TTSEL){TTSEL=null;sel=new Set();draw()}return}const t=o.g.querySelector('text');if(t.getAttribute('data-kind')==='path')return;
+    st={p,moved:false,mode:'ttype',o:to,idx:ti,key,tt,h:hw,start:{dx:0,dy:0,r:0,sx:1,sy:1,...(tt[key]||{})},ex:{x:ex.x,y:ex.y,w:ex.width,h:ex.height},org:[sp0.x,sp0.y],pa:ttPathAng(to,ti,tt[key])};return}
+  if(!o||!isText(o)){if(TTSEL){TTSEL=null;sel=new Set();draw()}return}const t=o.g.querySelector('text');if(t.getAttribute('data-kind')==='path'&&!t.querySelector(':scope > textPath')){tb5Msg('Touch Type: this path type effect (Skew / 3D Ribbon / Gravity) has no single characters to touch - use Rainbow or Stair Step');return}
   const sp=cv.createSVGPoint();sp.x=e.clientX;sp.y=e.clientY;const idx=t.getCharNumAtPosition(sp.matrixTransform(t.getScreenCTM().inverse())),key=idx<0?null:ttKeyOf(o,idx);if(key===null){if(TTSEL){TTSEL=null;sel=new Set();draw()}return}
-  const tt=JSON.parse(t.getAttribute('data-tt')||'{}');TTSEL={o,idx,key};sel=new Set([o]);draw();st={p,moved:false,mode:'ttype',o,idx,key,tt,start:{dx:0,dy:0,r:0,sx:1,sy:1,...(tt[key]||{})},rot:e.altKey}}
+  const tt=JSON.parse(t.getAttribute('data-tt')||'{}');TTSEL={o,idx,key};sel=new Set([o]);draw();st={p,moved:false,mode:'ttype',o,idx,key,tt,start:{dx:0,dy:0,r:0,sx:1,sy:1,...(tt[key]||{})},rot:e.altKey,pa:ttPathAng(o,idx,tt[key])}}
+/* path type: the character's frame on the path (its angle without its own Touch Type rotation), so a drag moves it along / across the path */
+function ttPathAng(o,ix,T){const t=o.g.querySelector('text');if(!t||!t.querySelector(':scope > textPath'))return null;try{return(t.getRotationOfChar(ix)-((T&&T.r)||0))*Math.PI/180}catch(_){return null}}
+const ttLoc=(st,vx,vy)=>{if(st.pa==null)return[vx,vy];const c=Math.cos(st.pa),s=Math.sin(st.pa);return[vx*c+vy*s,-vx*s+vy*c]};
 let TTSEL=null;
 /* the character cell in its own (unrotated) frame: x, y, w, h, the glyph origin it rotates about, the character's rotation in degrees (th) and the stretch k
    that Chrome applies along the line AFTER the rotation (textLength / lengthAdjust = the H / V scale of the Touch Type values).
    getExtentOfChar returns the bounding box of the rotated cell, so a rotated character is measured on copies without the rotate (and textLength) attributes. */
 function ttCell(o,ix){const t=o.g.querySelector('text'),e=t.getExtentOfChar(ix),sp=t.getStartPositionOfChar(ix),vt=t.hasAttribute('data-vert');
+  if(t.querySelector(':scope > textPath')){/* build 307: path type - the cell turns with the path at this character */const th=t.getRotationOfChar(ix),cs=getComputedStyle(t.querySelector('[data-ttc="'+ix+'"]')||t),fs=parseFloat(cs.fontSize)||12;let w=0;try{w=t.getSubStringLength(ix,1)}catch(_){w=e.width}return{x:sp.x,y:sp.y-fs*.78,w:Math.max(w,1),h:fs*.98,org:[sp.x,sp.y],th,k:1,vt}}
   if(!(t.hasAttribute('rotate')||t.querySelector('[rotate]')))return{x:e.x,y:e.y,w:e.width,h:e.height,org:[sp.x,sp.y],th:0,k:1,vt};
   /* the copies are only measured: no tab-leader marks (data-tld / data-tl) and the leader overlays are not rebuilt because of them (the mutation observer is paused) */
   const strip=(cl,len)=>{cl.removeAttribute('data-tld');[cl,...cl.querySelectorAll('*')].forEach(n=>{n.removeAttribute('rotate');n.removeAttribute('data-tl');if(len){n.removeAttribute('textLength');n.removeAttribute('lengthAdjust')}});cl.removeAttribute('id')};
@@ -3954,7 +3970,7 @@ function touchMove(e,p){
   if(h==='bs'){if(vt){a.dx=r3((st.start.dx||0)+dx);msg='Baseline: '+fmt4(a.dx)}else{a.dy=r3((st.start.dy||0)+dy);msg='Baseline: '+fmt4(a.dy)}}
   else if(h==='rot'){const E0=st.ex,cn=[E0.x+E0.w/2,E0.y+E0.h/2],cw=W(o,cn[0],cn[1]),an=Math.atan2(p.y-cw[1],p.x-cw[0])-Math.atan2(st.p.y-cw[1],st.p.x-cw[0]);a.r=Math.round(((st.start.r||0)+an*180/Math.PI)*10)/10;
     const r0=(st.start.r||0)*Math.PI/180,r1=a.r*Math.PI/180,v=[cn[0]-st.org[0],cn[1]-st.org[1]],cl0=[v[0]*Math.cos(-r0)-v[1]*Math.sin(-r0),v[0]*Math.sin(-r0)+v[1]*Math.cos(-r0)],O1=[cn[0]-(cl0[0]*Math.cos(r1)-cl0[1]*Math.sin(r1)),cn[1]-(cl0[0]*Math.sin(r1)+cl0[1]*Math.cos(r1))];
-    a.dx=r3((st.start.dx||0)+O1[0]-st.org[0]);a.dy=r3((st.start.dy||0)+O1[1]-st.org[1]);msg='Rotate: '+fmt4(a.r)+'°'}
+    {const L=ttLoc(st,O1[0]-st.org[0],O1[1]-st.org[1]);a.dx=r3((st.start.dx||0)+L[0]);a.dy=r3((st.start.dy||0)+L[1])}msg='Rotate: '+fmt4(a.r)+'°'}
   else if(h==='sc'||h==='sx'||h==='sy'){/* all three scale handles scale about the lower-left corner of the character box (in the character's own, rotated frame), which stays where it is */
     const FR=st.fr||(st.fr=ttCell(o,st.idx)),ll=ttRot(FR,FR.x,FR.y+FR.h),A=W(o,ll[0],ll[1]);
     const dirW=q=>{const m=W(o,q[0],q[1]),dx2=m[0]-A[0],dy2=m[1]-A[1],l=Math.hypot(dx2,dy2)||1;return[dx2/l,dy2/l]},U=dirW(ttRot(FR,FR.x+1,FR.y+FR.h)),V=dirW(ttRot(FR,FR.x,FR.y+FR.h-1)),dot=(q,D)=>(q.x-A[0])*D[0]+(q.y-A[1])*D[1];
@@ -3962,8 +3978,8 @@ function touchMove(e,p){
     else if(h==='sx'){const d0=dot(st.p,U)||1,f=cl(dot(p,U)/d0,.1,10);a.sx=r3((st.start.sx||1)*f);msg='Horizontal: '+fmt4(a.sx*100)+'%'}
     else{const d0=dot(st.p,V)||1,f=cl(dot(p,V)/d0,.1,10);a.sy=r3((st.start.sy||1)*f);msg='Vertical: '+fmt4(a.sy*100)+'%'}
     st.tt[st.key]=a;chRenderObj(o,{tt:st.tt},new Set());
-    try{const ix=ttIdxOf(o,st.key),F2=ttCell(o,ix),l2=ttRot(F2,F2.x,F2.y+F2.h);a.dx=r3((a.dx||0)+ll[0]-l2[0]);a.dy=r3((a.dy||0)+ll[1]-l2[1])}catch(_){}}
-  else if(st.rot)a.r=Math.round((st.start.r||0)+dx*2);else{let mx=dx,my=dy;if(e.shiftKey){if(Math.abs(mx)>=Math.abs(my))my=0;else mx=0}a.dx=r3((st.start.dx||0)+mx);a.dy=r3((st.start.dy||0)+my)}
+    try{const ix=ttIdxOf(o,st.key),F2=ttCell(o,ix),l2=ttRot(F2,F2.x,F2.y+F2.h),L=ttLoc(st,ll[0]-l2[0],ll[1]-l2[1]);a.dx=r3((a.dx||0)+L[0]);a.dy=r3((a.dy||0)+L[1])}catch(_){}}
+  else if(st.rot)a.r=Math.round((st.start.r||0)+dx*2);else{let mx=dx,my=dy;if(e.shiftKey){if(Math.abs(mx)>=Math.abs(my))my=0;else mx=0}const L=ttLoc(st,mx,my);a.dx=r3((st.start.dx||0)+L[0]);a.dy=r3((st.start.dy||0)+L[1])}
   st.tt[st.key]=a;/* the Touch Type values ARE the character's Character attributes: the panel (draw -> chRefresh) shows them live */
   chRenderObj(o,{tt:st.tt},new Set());sel=new Set([o]);draw();if(msg)showMeas(e,msg)}
 
@@ -10201,7 +10217,7 @@ function bnOptions(onDone){const L=objs.filter(o=>sel.has(o)&&bnIsBlend(o)),M=L.
 Object.assign(window,{blendMake:()=>bnMake(),blendRelease:bnRelease,blendExpand:bnExpand,blendReplaceSpine:bnReplaceSpine,blendReverseSpine:bnReverseSpine,blendReverseFB:bnReverseFB,blendOptions:()=>bnOptions()});
 addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||!e.altKey||e.code!=='KeyB'||/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))return;e.preventDefault();e.stopImmediatePropagation();if(e.shiftKey)bnRelease();else bnMake()},true);
 /* the Blend tool */
-{let first=null,hl=null;const bnTop=e=>{const t=e.target&&e.target.closest&&e.target.closest('#layer>g');return t&&t.__o&&pick(t.__o)?t.__o:null};
+{let first=null,hl=null;const bnTop=e=>{const t=e.target&&e.target.closest&&e.target.closest('#layer>g');if(t&&t.__o&&pick(t.__o))return t.__o;/* build 307: thin lines / strokes are hit within a few pixels, like Illustrator */let q=null;try{q=thinHit(pt(e))}catch(_){}return q&&pick(q)?q:null};
   const clear=()=>{first=null;peng.replaceChildren()};
   const mark=o=>{peng.replaceChildren();if(!o)return;const b=wbox(o);peng.append(el('rect',{x:b.x,y:b.y,width:b.w,height:b.h,fill:'none',stroke:'#4F80FF','stroke-width':1/z,'stroke-dasharray':(4/z)+' '+(3/z),'pointer-events':'none'}))};
   const anchorAt=(o,p)=>{const T=6/z;let best=null;bnPaths(o.g).forEach(pe=>getSP(pe).forEach((sp,si)=>{if(si)return;sp.pts.forEach((q,k)=>{const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<=T&&(!best||d<best.d))best={d,k}})}));return best?best.k:0};
@@ -10211,17 +10227,18 @@ addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||!e.altKey||e.code!=='
     enter:()=>{first=null},leave:()=>{clear()},
     card:{d:'Creates a series of objects blended between the keys you click, with steps of intermediate shape and colour',m:['Click the first object, then the second: a blend is created between them','Click more objects to add them to the blend (keys)','Click an anchor point: the blend starts from that point of the path (closed paths)','Alt+click: opens Blend Options first','Double-click the icon (or Object › Blend › Blend Options): Smooth Color / Specified Steps / Specified Distance, Align to Page / Path','Object › Blend: Make (Ctrl+Alt+B), Release (Ctrl+Alt+Shift+B), Expand, Replace Spine, Reverse Spine, Reverse Front to Back'],
       demo:A=>'<circle cx="60" cy="64" r="16" fill="#8a8a8a"/><circle cx="200" cy="64" r="26" fill="#F6A623"/><g opacity="0">'+A.SHOW(.35,.95)+'<circle cx="88" cy="64" r="18" fill="#a0a0a0"/><circle cx="116" cy="64" r="20" fill="#b07f9a"/><circle cx="144" cy="64" r="22" fill="#c28e72"/><circle cx="172" cy="64" r="24" fill="#d89a4a"/></g><g>'+A.MV('60 64;200 64;200 64','0;.4;1')+A.CUR('#111')+'</g>'}});
-  tlDrag('bl',{down:(p,e)=>{const o=bnTop(e);if(!o)return false;
+  tlDrag('bl',{down:(p,e)=>{const o=bnTop(e);if(!o){/* build 307: a click on an empty spot ends the blend; the next click starts a new one (Illustrator) */if(first){clear();sel=new Set();draw()}return false}
       if(!first){first=o;first.__ba=anchorAt(o,p);sel=new Set([o]);draw();mark(o);return true}
       if(o===first){return true}
       const second=o,a2=anchorAt(second,p);let G;
       /* extending an existing blend: the clicked object joins as the last key */
       if(bnIsBlend(first)&&!bnIsBlend(second)){const m=el('g',{'data-mem':'1'});normalizeObj(second);ensurePath(second);[...second.g.childNodes].forEach(n=>m.appendChild(n));if(second.nm)m.setAttribute('data-nm',second.nm);
         const k=bnKeys(first.g),last=k[k.length-1],sp=bnSpineEl(first.g);if(sp)sp.before(m);else first.g.appendChild(m);objs=objs.filter(q=>q!==second);layer.replaceChildren(...objs.map(q=>q.g));
-        const M=bnMeta(first.g);M.rot=M.rot||{};M.rot[k.length]=a2;bnPut(first.g,JSON.stringify(M));touch(first);G=first;sel=new Set([G]);commit();draw();mark(null);first=G;first.__ba=0;return false}
+        const M=bnMeta(first.g);M.rot=M.rot||{};M.rot[k.length]=a2;bnPut(first.g,JSON.stringify(M));touch(first);G=first;sel=new Set([G]);commit();draw();mark(null);first=G;first.__ba=0;return true}
       sel=new Set([first,second]);const ra=first.__ba||0,doit=()=>{if(bnMake({rot:{0:ra,1:a2}})){first=[...sel][0];first.__ba=0;mark(first)}else clear()};
-      if(e.altKey)bnOptions(doit);else doit();return false},
+      if(e.altKey)bnOptions(doit);else doit();/* build 307: the click is consumed - before, the normal selection ran after it and dropped the first object while Blend Options was open */return true},
     move:()=>{},up:()=>{},esc:()=>clear()});
+  addEventListener('keydown',e=>{if(tool==='bl'&&first&&(e.key==='Escape'||e.key==='Enter')&&!/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||'')){clear();sel=new Set();draw()}});
   cv.addEventListener('pointermove',e=>{if(tool!=='bl'||PDOWN||st)return;const o=bnTop(e);if(first)return;peng.replaceChildren();if(o){const b=wbox(o);peng.append(el('rect',{x:b.x,y:b.y,width:b.w,height:b.h,fill:'none',stroke:'#4F80FF','stroke-width':1/z,'pointer-events':'none'}))}})}
 
 /* ---------- Appearance: several fills and strokes per object ----------
@@ -11837,7 +11854,8 @@ const SYDEF=[['Dot','<circle cx="20" cy="20" r="18" fill="#2f80ed"/>',[2,2,36,36
 if(!SY.length)SY=SYDEF.map((d,i)=>({id:'sd'+i,n:d[0],h:d[1],b:d[2]}));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(SY))}catch(_){}};
 const nid=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-let SEL=SY.length?0:-1;
+let SEL=SY.length?0:-1;/* build 307: until a symbol is picked, the Star is the current symbol (the Sprayer card shows stars; the Dot first looked like plain circles) */{let sid=null;try{sid=localStorage.getItem('masar.sym.sel')}catch(_){}const i=sid?SY.findIndex(q=>q.id===sid):-1,st=SY.findIndex(q=>q.n==='Star');if(i>=0)SEL=i;else if(st>=0)SEL=st}
+const selSave=()=>{try{if(SY[SEL])localStorage.setItem('masar.sym.sel',SY[SEL].id)}catch(_){}};
 const P=document.createElement('div');P.id='syp';P.className='dkpn';P.style.display='none';document.body.appendChild(P);
 {const st=document.createElement('style');st.textContent='#syp{padding:8px;font:12px "Segoe UI",Cairo,sans-serif;color:var(--ink)}#syp .sg{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:6px;min-height:50px}#syp .si{width:44px;height:44px;padding:2px;border:1px solid var(--bdr);border-radius:3px;background:#fff;cursor:grab;touch-action:none}#syp .si.on{outline:2px solid #4F80FF;outline-offset:1px}#syp .si svg{width:100%;height:100%;display:block;pointer-events:none}#syp .em{color:var(--mute);padding:6px 2px;line-height:1.5}#syp .sf{display:flex;gap:4px;justify-content:flex-end;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}#syp .sf button{height:24px;min-width:26px;border:0;background:none;color:var(--ink);border-radius:3px;cursor:default;font-size:13px}#syp .sf button:hover{background:#ffffff18}#syp .sf button:disabled{opacity:.35}';document.head.appendChild(st)}
 const instOf=o=>{const c=o.g.firstElementChild;return o.g.children.length===1&&c&&c.getAttribute&&c.getAttribute('data-sym')?c.getAttribute('data-sym'):null};
@@ -11872,7 +11890,7 @@ function redefine(){if(SEL<0)return;const L=[...sel].filter(o=>objs.includes(o))
   objs.forEach(o=>{if(o.g.querySelector('g[data-ssym="'+s.id+'"]'))try{touch(o)}catch(_){}});commit();draw();render()}
 function del(){if(SEL<0)return;const s=SY[SEL],used=objs.filter(o=>instOf(o)===s.id);
   dkModal('Delete Symbol',used.length?'The symbol "'+esc(s.n)+'" is used by '+used.length+' instance(s). Expand the instances and delete the symbol?':'Delete the symbol "'+esc(s.n)+'"?',[{t:'No',c:1},{t:'Yes',p:1,f:()=>{if(used.length){const k=sel;sel=new Set(used);breakLink();sel=k}SY.splice(SEL,1);SEL=-1;save();render()}}])}
-P.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.i!=null){SEL=+b.dataset.i;render();return}
+P.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.i!=null){SEL=+b.dataset.i;selSave();render();return}
   ({place:()=>place(SEL),brk:breakLink,new:newSymbol,del})[b.dataset.a]?.()});
 P.addEventListener('dblclick',e=>{const b=e.target.closest('.si');if(!b)return;const s=SY[+b.dataset.i];dkModal('Symbol Options','<label>Name<input type="text" data-k="n" value="'+esc(s.n)+'" style="min-width:180px"></label>',[{t:'Cancel',c:1},{t:'OK',p:1,f:box=>{s.n=box.querySelector('[data-k=n]').value.trim()||s.n;save();render()}}])});
 /* drag a symbol from the panel onto the artboard */
@@ -11885,7 +11903,7 @@ DK.reg('symbols','Symbols','<svg width="18" height="18" viewBox="0 0 24 24" fill
    menu:()=>[{t:'New Symbol…',f:newSymbol,en:sel.size>0},{t:'Place Symbol Instance',f:()=>place(SEL),en:SEL>=0},{t:'Redefine Symbol',f:redefine,en:SEL>=0&&sel.size>0},{t:'Break Link to Symbol',f:breakLink,en:[...sel].some(instOf)},{t:'Select All Instances',f:()=>{if(SEL<0)return;sel=new Set(objs.filter(o=>instOf(o)===SY[SEL].id));draw()},en:SEL>=0},{sep:1},{t:'Delete Symbol',f:del,en:SEL>=0}]});
 {const _d=draw;draw=function(){const r=_d.apply(this,arguments);try{if(P.style.display!=='none'&&!dr)render()}catch(_){}return r}}
 addEventListener('keydown',e=>{if(e.key==='F11'&&e.shiftKey&&(e.ctrlKey||e.metaKey)&&!e.altKey){e.preventDefault();e.stopImmediatePropagation();DK.toggle?DK.toggle('symbols'):DK.open('symbols')}},true);
-window.SYMS={list:()=>SY,place,redefine,breakLink,newSymbol,instOf,select:i=>{SEL=i;render()},current:()=>SY[SEL]||SY[0]||null};
+window.SYMS={list:()=>SY,place,redefine,breakLink,newSymbol,instOf,select:i=>{SEL=i;selSave();render()},current:()=>SY[SEL]||SY[0]||null};
 })();
 
 
@@ -12126,7 +12144,7 @@ function removeAt(p){if(!set)return;const R=O.dia/2/z;[...set.g.querySelectorAll
   if(Math.hypot(wx-p.x,wy-p.y)<=R&&Math.random()<.08+O.int/80){g.remove();changed=true}})}
 addTool({id:'syn',name:'Symbol Sprayer Tool',key:'Shift+S',after:'sbd',svg:'<path d="M5 19l5-5"/><rect x="9" y="7" width="6" height="8" rx="1.5" transform="rotate(-45 12 11)"/><circle cx="17" cy="5" r="1"/><circle cx="20" cy="8" r="1"/><circle cx="16" cy="2.5" r=".8"/>',
   hint:'Symbol Sprayer · pick a symbol in the Symbols panel, then drag to spray it · Alt+drag removes instances · [ ] brush size · double-click the icon for options',
-  dbl:()=>dialog(),enter:()=>{const s=window.SYMS&&SYMS.current();if(!s)tb5Msg('Symbol Sprayer: make a symbol first (select artwork, then F8 or Window > Symbols > New Symbol)')},leave:()=>peng.replaceChildren(),
+  dbl:()=>dialog(),enter:()=>{const s=window.SYMS&&SYMS.current();if(s)setTimeout(()=>{const h=$('#hint');if(h&&tool==='syn')h.textContent='Symbol Sprayer · symbol: '+s.n+' (pick another in Window › Symbols) · Alt+drag removes · [ ] size'},0);if(!s)tb5Msg('Symbol Sprayer: make a symbol first (select artwork, then F8 or Window > Symbols > New Symbol)')},leave:()=>peng.replaceChildren(),
   card:{d:'Sprays copies of the selected symbol as one symbol set',m:['Choose a symbol in the Symbols panel','Drag to spray instances; hold longer for more','Alt+drag removes instances from the selected set','[ and ] change the diameter']}});
 tlDrag('syn',{down:(p,e)=>{sym=window.SYMS&&SYMS.current();if(!sym){tb5Msg('Symbol Sprayer: make a symbol first (select artwork, then F8)');return false}alt=e.altKey;changed=false;
     const cur=[...sel][0];set=isSet(cur)?cur:null;

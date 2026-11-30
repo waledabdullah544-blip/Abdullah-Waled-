@@ -1,0 +1,23 @@
+const L=require('./lib.js');
+/* build 307: Blend tool like Illustrator - click A then B (thin lines hit within a few px), Alt+click opens Blend Options and the blend is made on OK, click on empty canvas ends the blend, circles / lines / polygons blend */
+(async()=>{const H=await L.open({page:{viewport:{width:1366,height:768}}}),pg=H.pg;let bad=0;const ok=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(x!==undefined&&!c?' '+JSON.stringify(x):''));if(!c)bad++};
+await pg.evaluate(()=>{add('<path d="M100 150C200 50 300 250 420 150" fill="none" stroke="#1971c2" stroke-width="3"/>');add('<path d="M100 400C220 300 320 480 420 380" fill="none" stroke="#e03131" stroke-width="3"/>');
+ add('<circle cx="620" cy="200" r="30" fill="#2f9e44"/>');add('<circle cx="640" cy="440" r="70" fill="#7048e8"/>');add('<polygon points="200,520 260,600 140,600" fill="#f59f00"/>');add('<line x1="320" y1="520" x2="420" y2="600" stroke="#000" stroke-width="2"/>');sel=new Set();commit();draw()});
+await pg.keyboard.press('w');await pg.waitForTimeout(100);
+const on=i=>pg.evaluate(i=>{const e=objs[i].g.querySelector('path'),q=e.getPointAtLength(e.getTotalLength()*.4);return{x:q.x*z+px+1.5,y:q.y*z+py+2}},i);
+const W=(x,y)=>pg.evaluate(([x,y])=>({x:x*z+px,y:y*z+py}),[x,y]);
+let a=await on(0),b=await on(1);await H.click(a.x,a.y);await pg.waitForTimeout(120);
+ok('a click near a thin line picks it',await pg.evaluate(()=>sel.size===1&&objs.indexOf([...sel][0])===0));
+await H.click(b.x,b.y,['Alt']);await pg.waitForTimeout(250);
+ok('Alt+click opens Blend Options with both objects still selected',await pg.evaluate(()=>sel.size===2&&!!document.querySelector('select[data-k=m]')));
+await pg.selectOption('select[data-k=m]:visible','s');await pg.fill('input[data-k=n]:visible','10');await pg.press('input[data-k=n]:visible','Tab');await pg.click('button[data-k=OK]:visible');await pg.waitForTimeout(250);
+ok('OK makes the blend with 10 steps',await pg.evaluate(()=>objs.length===5&&objs.some(o=>o.g.querySelectorAll('[data-bgen] path').length===10)));
+let e=await W(500,470);await H.click(e.x,e.y);
+let c1=await W(620,200),c2=await W(640,440);await H.click(c1.x,c1.y);await pg.waitForTimeout(120);await H.click(c2.x,c2.y);await pg.waitForTimeout(250);
+ok('after a click on empty canvas, two circles make a NEW blend (not added to the first)',await pg.evaluate(()=>objs.length===4&&objs.filter(o=>o.g.querySelector('[data-bgen]')).length===2));
+e=await W(500,470);await H.click(e.x,e.y);
+let p1=await W(200,580),p2=await W(370.5,560.5);await H.click(p1.x,p1.y);await pg.waitForTimeout(120);await H.click(p2.x,p2.y);await pg.waitForTimeout(250);
+ok('a polygon and a line blend',await pg.evaluate(()=>objs.length===3&&objs.filter(o=>o.g.querySelector('[data-bgen]')).length===3));
+await pg.keyboard.press('Control+z');await pg.waitForTimeout(150);ok('undo removes the last blend',await pg.evaluate(()=>objs.length===4));
+ok('no page errors',!H.errs.length,H.errs);
+await H.b.close();process.exit(bad?1:0)})();

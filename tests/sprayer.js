@@ -1,6 +1,7 @@
 const L=require('./lib.js');
 (async()=>{const H=await L.open(),pg=H.pg;let bad=0;const ok=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(x?' '+x:''));if(!c)bad++};
 await pg.evaluate(()=>{localStorage.removeItem('masar.symbols.v1');localStorage.removeItem('masar.spray.v1')});await pg.reload();await pg.waitForTimeout(700);await pg.evaluate(()=>{z=1;view()});
+ok('with no symbol picked the sprayer uses the Star (like its card), not the blue Dot',await pg.evaluate(()=>SYMS.current().n==='Star'));
 // a small star symbol
 await pg.evaluate(()=>setTool('sr'));await H.drag(150,150,150,170);await pg.keyboard.press('v');await pg.keyboard.press('F8');await pg.waitForTimeout(200);await pg.keyboard.press('Enter');await pg.waitForTimeout(200);
 await pg.evaluate(()=>{objs.slice().forEach(o=>o.g.remove());objs=[];sel=new Set();commit();draw()});
@@ -18,7 +19,7 @@ const n1=await pg.evaluate(()=>objs.length?objs[0].g.querySelectorAll(':scope > 
 // brush size keys + options
 await pg.keyboard.press(']');ok('] grows the diameter',await pg.evaluate(()=>SPRAY.opts().dia===90));
 // Redefine symbol updates sprayed instances
-await pg.evaluate(()=>{const o=add(SYMS.current().h.replace(/fill="[^"]*"/g,'fill="#2f9e44"'));sel=new Set([o]);SYMS.select(0);SYMS.redefine();o.g.remove();objs.splice(objs.indexOf(o),1);sel=new Set(objs);commit();draw()});
+await pg.evaluate(()=>{const o=add(SYMS.current().h.replace(/fill="[^"]*"/g,'fill="#2f9e44"'));sel=new Set([o]);SYMS.select(SYMS.list().indexOf(SYMS.current()));SYMS.redefine();o.g.remove();objs.splice(objs.indexOf(o),1);sel=new Set(objs);commit();draw()});
 ok('Redefine Symbol recolours the sprayed instances',await pg.evaluate(()=>{const f=[...objs[0].g.querySelectorAll('g[data-ssym] [fill]')].map(e=>e.getAttribute('fill'));return f.length>0&&f.every(v=>v==='#2f9e44'||v==='none')}));
 ok('instances are real symbol instances (data-sym)',await pg.evaluate(()=>!!objs[0]&&!!objs[0].g.querySelector('g[data-sym]')));
 await pg.keyboard.press('v');await pg.waitForTimeout(100);await pg.evaluate(()=>{sel=new Set(objs);draw()});await pg.keyboard.press('Control+Shift+g');await pg.waitForTimeout(150);
