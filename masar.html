@@ -12347,17 +12347,23 @@ function sampleRaw(M,u,v){/* u in [0,c], v in [0,r] */const i=Math.min(M.r-1,Mat
   const row=k=>Math.max(0,Math.min(M.r,k)),col=k=>Math.max(0,Math.min(M.c,k));
   const val=(ii,jj,q)=>{const p=at(M,row(ii),col(jj));return q<2?p[q]:hx(p[2])[q-2]};
   for(let q=0;q<5;q++){const R=[-1,0,1,2].map(di=>cr(val(i+di,j-1,q),val(i+di,j,q),val(i+di,j+1,q),val(i+di,j+2,q),tu));out[q]=cr(R[0],R[1],R[2],R[3],tv)}return out}
+/* build 307: every surface point is sampled once (shared by the 4 quads around it) - 10x less work; while a point is dragged the picture is drawn light (fewer quads, smaller, JPEG), the full one on release */
+let FAST=false;
 function render(o){const e=host(o);if(!e)return;const M=getM(o);if(!M)return;let im=o.g.querySelector(':scope > image[data-meshimg]'),cp=o.g.querySelector(':scope > defs > clipPath');
-  const b=e.getBBox(),K=Math.min(3,1600/Math.max(b.width,b.height,1)),W=Math.max(2,Math.round(b.width*K)),H=Math.max(2,Math.round(b.height*K));
-  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');const n=Math.max(10,Math.round(96/Math.max(M.r,M.c)));
-  for(let i=0;i<M.r;i++)for(let j=0;j<M.c;j++)for(let a=0;a<n;a++)for(let bb=0;bb<n;bb++){const v0=i+a/n,v1=i+(a+1)/n,u0=j+bb/n,u1=j+(bb+1)/n;
-    const P=[sample(M,u0,v0),sample(M,u1,v0),sample(M,u1,v1),sample(M,u0,v1)],col=[0,1,2].map(k=>(P[0][k+2]+P[1][k+2]+P[2][k+2]+P[3][k+2])/4);
-    x.fillStyle='rgb('+col.map(v=>Math.max(0,Math.min(255,Math.round(v)))).join(',')+')';x.beginPath();P.forEach((p,k)=>{const X=(p[0]-b.x)*K,Y=(p[1]-b.y)*K;k?x.lineTo(X,Y):x.moveTo(X,Y)});x.closePath();x.fill();x.strokeStyle=x.fillStyle;x.lineWidth=1;x.stroke()}
-  const c2=document.createElement('canvas');c2.width=W;c2.height=H;const x2=c2.getContext('2d');x2.filter='blur('+Math.max(.6,K*.6)+'px)';x2.drawImage(c,0,0);
+  const b=e.getBBox(),mx=Math.max(b.width,b.height,1),K=FAST?Math.min(1,520/mx):Math.min(2,1100/mx),W=Math.max(2,Math.round(b.width*K)),H=Math.max(2,Math.round(b.height*K));
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');const n=FAST?Math.max(3,Math.round(26/Math.max(M.r,M.c))):Math.max(6,Math.round(60/Math.max(M.r,M.c)));
+  const NU=M.c*n+1,NV=M.r*n+1,G=new Float32Array(NU*NV*5);
+  for(let a=0;a<NV;a++)for(let bb=0;bb<NU;bb++){const q=sample(M,bb/n,a/n),k=(a*NU+bb)*5;G[k]=(q[0]-b.x)*K;G[k+1]=(q[1]-b.y)*K;G[k+2]=q[2];G[k+3]=q[3];G[k+4]=q[4]}
+  const cl=v=>v<0?0:v>255?255:Math.round(v);
+  for(let a=0;a<NV-1;a++)for(let bb=0;bb<NU-1;bb++){const k0=(a*NU+bb)*5,k1=k0+5,k2=k0+NU*5+5,k3=k0+NU*5;
+    x.fillStyle='rgb('+cl((G[k0+2]+G[k1+2]+G[k2+2]+G[k3+2])/4)+','+cl((G[k0+3]+G[k1+3]+G[k2+3]+G[k3+3])/4)+','+cl((G[k0+4]+G[k1+4]+G[k2+4]+G[k3+4])/4)+')';
+    x.beginPath();x.moveTo(G[k0],G[k0+1]);x.lineTo(G[k1],G[k1+1]);x.lineTo(G[k2],G[k2+1]);x.lineTo(G[k3],G[k3+1]);x.closePath();x.fill();x.strokeStyle=x.fillStyle;x.lineWidth=1;x.stroke()}
+  const c2=document.createElement('canvas');c2.width=W;c2.height=H;const x2=c2.getContext('2d');x2.filter='blur('+Math.max(.6,K*(FAST?.9:.7))+'px)';x2.drawImage(c,0,0);
   if(!cp){const id='mc'+Math.random().toString(36).slice(2,9),d=document.createElementNS(NS,'defs');cp=document.createElementNS(NS,'clipPath');cp.id=id;cp.appendChild(document.createElementNS(NS,'path'));d.appendChild(cp);o.g.insertBefore(d,o.g.firstChild)}
   cp.firstElementChild.setAttribute('d',e.getAttribute('d'));
   if(!im){im=document.createElementNS(NS,'image');im.setAttribute('data-meshimg','1');im.setAttribute('preserveAspectRatio','none');e.before(im)}
-  im.setAttribute('href',c2.toDataURL('image/png'));im.setAttribute('x',b.x);im.setAttribute('y',b.y);im.setAttribute('width',b.width);im.setAttribute('height',b.height);im.setAttribute('clip-path','url(#'+cp.id+')');
+  im.setAttribute('href',FAST?c2.toDataURL('image/jpeg',.85):c2.toDataURL('image/png'));im.setAttribute('x',b.x);im.setAttribute('y',b.y);im.setAttribute('width',b.width);im.setAttribute('height',b.height);im.setAttribute('clip-path','url(#'+cp.id+')');
+  im.__m=FAST?null:e.getAttribute('data-mesh');/* the picture matches the mesh: the draw() check does not draw it again */
   e.setAttribute('fill','none');if(!e.getAttribute('stroke'))e.setAttribute('stroke','none')}
 /* a plain filled shape becomes a 1x1 mesh with its fill at the four corners */
 function makeMesh(o){if(host(o))return true;if(isText(o)||isGroup(o))return false;ensurePath(o);const E=eps(o);if(E.length!==1)return false;const e=E[0],b=e.getBBox();let f=e.getAttribute('fill');if(!f||f==='none'||/^url/.test(f))f='#ffffff';
@@ -12394,11 +12400,12 @@ tlDrag('mesh',{down:(p,e)=>{const hitG=document.elementFromPoint(e.clientX,e.cli
       if(k>=0){if(e.altKey){setM(o,delLines(M,k));MS=null;commit();draw();return false}MS={o,k};sel=new Set([o]);drag={o,k,p0:p,q0:M.P[k].slice(0,2),moved:false};draw();return true}}
     if(!M){if(!makeMesh(o)){tb5Msg('Mesh: click inside a filled path or shape');return false}M=getM(o)}
     const L=locate(M,toL(o,p));if(!L){draw();return false}const col=DEF.fill&&DEF.fill!=='none'?DEF.fill:null,r=addLines(M,L,col);setM(o,r.M);MS={o,k:r.k};sel=new Set([o]);commit();draw();return false},
-  move:(p,e)=>{if(!drag)return;const M=getM(drag.o),dx=(p.x-drag.p0.x)/drag.o.m.sx,dy=(p.y-drag.p0.y)/drag.o.m.sy;M.P[drag.k][0]=drag.q0[0]+dx;M.P[drag.k][1]=drag.q0[1]+dy;host(drag.o).setAttribute('data-mesh',JSON.stringify(M));drag.moved=true;draw()},
-  up:()=>{if(drag&&drag.moved){render(drag.o);touch(drag.o);commit()}drag=null;draw()},esc:()=>{drag=null}});
+  move:(p,e)=>{if(!drag)return;const M=getM(drag.o),dx=(p.x-drag.p0.x)/drag.o.m.sx,dy=(p.y-drag.p0.y)/drag.o.m.sy;M.P[drag.k][0]=drag.q0[0]+dx;M.P[drag.k][1]=drag.q0[1]+dy;host(drag.o).setAttribute('data-mesh',JSON.stringify(M));drag.moved=true;if(!drag.raf)drag.raf=requestAnimationFrame(()=>{if(!drag)return;drag.raf=0;FAST=true;try{render(drag.o)}finally{FAST=false}const im=drag.o.g.querySelector(':scope > image[data-meshimg]');if(im)im.__m=host(drag.o).getAttribute('data-mesh');draw()})},
+  up:()=>{if(drag&&drag.raf)cancelAnimationFrame(drag.raf);if(drag&&drag.moved){render(drag.o);touch(drag.o);commit()}drag=null;draw()},esc:()=>{drag=null}});
 /* the grid is drawn over a selected mesh object */
 {const _d=draw;draw=function(){const r=_d.apply(this,arguments);try{if(tool!=='mesh'&&tool!=='a')return r;[...sel].forEach(o=>{const M=getM(o);if(!M)return;const s=1/z,W=q=>[q[0]*o.m.sx+o.m.tx,q[1]*o.m.sy+o.m.ty];let d='';
-    for(let i=0;i<=M.r;i++){d+='M';for(let j=0;j<=M.c;j++){const q=W(at(M,i,j));d+=(j?'L':'')+q[0]+' '+q[1]}}for(let j=0;j<=M.c;j++){d+='M';for(let i=0;i<=M.r;i++){const q=W(at(M,i,j));d+=(i?'L':'')+q[0]+' '+q[1]}}
+    /* build 307: mesh lines are curves on the colour surface (Illustrator), not straight segments between the points */const NS2=12,pt=(u,v)=>{const q=sample(M,u,v);return W(q)},f=v=>+v.toFixed(2);
+    for(let i=0;i<=M.r;i++){for(let j=0;j<=M.c*NS2;j++){const q=pt(j/NS2,i);d+=(j?'L':'M')+f(q[0])+' '+f(q[1])}}for(let j=0;j<=M.c;j++){for(let i=0;i<=M.r*NS2;i++){const q=pt(j,i/NS2);d+=(i?'L':'M')+f(q[0])+' '+f(q[1])}}
     selg.append(el('path',{d,fill:'none',stroke:'#4F80FF','stroke-width':s,'pointer-events':'none'})/* build 299: mesh lines in the selection colour, thin and solid, like Illustrator */);
     M.P.forEach((q,k)=>{const w=W(q),on=MS&&MS.o===o&&MS.k===k;selg.append(el('rect',{x:w[0]-3*s,y:w[1]-3*s,width:6*s,height:6*s,fill:on?'#f0c374':q[2],stroke:'#3a3a3a','stroke-width':s,'pointer-events':'none'}))})})}catch(_){}return r}}
 /* colour of the selected mesh point = the fill the user picks (swatches, colour picker, eyedropper...) */
