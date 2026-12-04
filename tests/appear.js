@@ -3,7 +3,7 @@ const L=require('./lib.js');
 await pg.evaluate(()=>{z=1;view()});
 await pg.keyboard.press('m');await H.drag(300,200,420,300);
 await pg.evaluate(()=>DK.open('appearance'));await pg.waitForTimeout(250);
-const rows=()=>pg.evaluate(()=>[...document.querySelectorAll('#app .apr')].map(r=>r.dataset.k||r.textContent.trim().slice(0,10)));
+const rows=()=>pg.evaluate(()=>[...document.querySelectorAll('#app .apr')].filter(r=>!/^Opacity/.test(r.textContent.trim())||r===[...document.querySelectorAll('#app .apr')].pop()).map(r=>(r.textContent.trim().match(/^(Fill|Stroke|Opacity)/)||[r.dataset.k])[0]));/* each fill / stroke row has an Opacity row under it (Illustrator): only the main rows are counted */
 const btn=t=>pg.click('#app button[title="'+t+'"]');
 let r0=await rows();console.log('rows',JSON.stringify(r0));
 await btn('Add New Fill');await pg.waitForTimeout(200);let r=await rows();ok('Add New Fill adds a row',r.length===r0.length+1,JSON.stringify(r));

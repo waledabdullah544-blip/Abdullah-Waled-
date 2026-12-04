@@ -1,0 +1,20 @@
+const L=require('./lib.js');
+/* build 308: Appearance like Illustrator - an extra fill takes a gradient (chip -> Gradient tab, or the Gradient panel with the row picked), a solid colour replaces it, undo works */
+(async()=>{const H=await L.open({page:{viewport:{width:1366,height:900}}}),pg=H.pg;let bad=0;const ok=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(x!==undefined&&!c?' '+JSON.stringify(x):''));if(!c)bad++};
+await pg.keyboard.press('m');await H.drag(300,200,450,320);await pg.keyboard.press('v');await pg.evaluate(()=>DK.open('appearance'));await pg.waitForTimeout(200);
+await pg.click('#app button[title="Add New Fill"]');await pg.waitForTimeout(200);
+await pg.click('#app .apr[data-k="x"] [data-chip]');await pg.waitForTimeout(200);
+await pg.evaluate(()=>{const t=document.querySelector('#swp [data-tab="gd"]');t.click()});await pg.waitForTimeout(250);
+const g1=await pg.evaluate(()=>{const it=APX.get(objs[0]).find(x=>x&&typeof x==='object');const p=objs[0].g.querySelector('path[data-apx][fill^="url(#ax-"]');return{g:!!(it&&it.g),painted:!!p,def:p?!!document.querySelector(p.getAttribute('fill').slice(4,-1)):false,main:objs[0].g.querySelector(':scope>path:not([data-apx])').getAttribute('fill')}});
+ok('the extra fill becomes a gradient (Gradient tab from its chip)',g1.g&&g1.painted&&g1.def,g1);
+ok('the object\'s own fill is untouched',!/^url/.test(g1.main||''),g1);
+await pg.evaluate(()=>{document.querySelector('#swp [data-gt="r"]').click()});await pg.waitForTimeout(150);
+ok('Radial applies to the extra fill',await pg.evaluate(()=>APX.get(objs[0]).find(x=>x&&typeof x==='object').g.t==='r'));
+await pg.keyboard.press('Escape');await pg.mouse.click(H.R.x+700,H.R.y+500);await pg.evaluate(()=>{sel=new Set(objs);draw()});await pg.waitForTimeout(150);
+await pg.click('#app .apr[data-k="x"] [data-chip]');await pg.waitForTimeout(150);
+await pg.evaluate(()=>applyStyle({fill:'#2f9e44'},true));await pg.waitForTimeout(150);
+ok('a solid colour replaces the gradient',await pg.evaluate(()=>{const it=APX.get(objs[0]).find(x=>x&&typeof x==='object');return!it.g&&it.c==='#2f9e44'&&!!objs[0].g.querySelector('path[data-apx][fill="#2f9e44"]')}));
+await pg.keyboard.press('Control+z');await pg.waitForTimeout(200);
+ok('undo brings the gradient back',await pg.evaluate(()=>{const it=APX.get(objs[0]).find(x=>x&&typeof x==='object');return!!(it&&it.g)&&!!objs[0].g.querySelector('path[data-apx][fill^="url(#ax-"]')}));
+ok('no page errors',!H.errs.length,H.errs);
+await H.b.close();process.exit(bad?1:0)})();
