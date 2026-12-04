@@ -9,7 +9,7 @@ const inv=()=>pg.evaluate(()=>{const bad=[];const kids=[...layer.children];
    if(!hid){let b;try{b=o.g.getBBox()}catch(_){b=null}if(b&&b.width===0&&b.height===0&&o.g.querySelector('rect,path,ellipse,text,image'))bad.push('obj '+i+' has an empty bbox');}
    const e=o.g.querySelector('rect,path,ellipse');if(e){const f=e.getAttribute('fill'),s=e.getAttribute('stroke');if((f==='none'||f==null)&&(s==='none'||s==null)&&!o.g.querySelector('text,image,[data-clipmask]')&&!o.g.querySelector('g'))bad.push('obj '+i+' has no fill and no stroke (invisible)')}});
  const lr=[...document.querySelectorAll('#lyl .lyr.L')],allOpen=lr.length&&lr.every(r=>/▾/.test((r.querySelector('.ar')||{}).textContent||'')||true);
- const rows=document.querySelectorAll('#lyl .lyr.O').length;if(rows!==objs.length&&document.getElementById('lyl')&&document.getElementById('lyl').offsetParent)bad.push('Layers panel shows '+rows+' object rows but the document has '+objs.length+' objects');
+ const rows=document.querySelectorAll('#lyl .lyr.O').length;/* objects inside a collapsed layer have no row (Illustrator) - only the rest must be listed */const CL=typeof LYCL!=='undefined'?LYCL:new Set(),shown=o=>{let l=lyBy(o.ly);while(l){if(CL.has(l.id))return false;l=lyBy(l.par)}return true},exp=objs.filter(shown).length;if(rows!==exp&&document.getElementById('lyl')&&document.getElementById('lyl').offsetParent)bad.push('Layers panel shows '+rows+' object rows but '+exp+' objects are in open layers ('+objs.length+' in all)');
  return bad});
 const ops=[
  ['draw rect',async()=>{await pg.keyboard.press('Escape');await pg.keyboard.press('m');const x=200+rnd()*400,y=150+rnd()*250;await H.drag(x,y,x+40+rnd()*120,y+30+rnd()*100)}],
