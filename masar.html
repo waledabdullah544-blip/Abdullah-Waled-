@@ -2890,8 +2890,10 @@ function boolArrange(FL,CL,gap,snap){
     subs.push({r:e.r,a:pa,b:e.b,sa:pr(ta),sb:e.sb,cut:e.cut})});
   /* nodes: points closer than TOL are one node */
   const nodes=[],grid=new Map(),CS=SN*4;
-  const nid=q=>{const gx=Math.floor(q[0]/CS),gy=Math.floor(q[1]/CS);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const L=grid.get((gx+dx)+','+(gy+dy));if(L)for(const id of L){const n=nodes[id];if(Math.hypot(n[0]-q[0],n[1]-q[1])<=SN)return id}}
-    const id=nodes.length;nodes.push([q[0],q[1]]);const k=gx+','+gy;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(id);return id};
+  /* build 308: numeric grid keys (no string per lookup) and squared distances - this lookup ran ~10^5 times on a busy logo */
+  const GK=(x,y)=>x*4194304+y,SN2=SN*SN;
+  const nid=q=>{const gx=Math.floor(q[0]/CS),gy=Math.floor(q[1]/CS);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const L=grid.get(GK(gx+dx,gy+dy));if(L)for(const id of L){const n=nodes[id],ex=n[0]-q[0],ey=n[1]-q[1];if(ex*ex+ey*ey<=SN2)return id}}
+    const id=nodes.length;nodes.push([q[0],q[1]]);const k=GK(gx,gy);let A=grid.get(k);if(!A){A=[];grid.set(k,A)}A.push(id);return id};
   /* one graph edge per pair of nodes (the same piece coming from two shapes is one edge); two half-edges each: 2i = u->v along the ring, 2i+1 = v->u */
   const E=[],emap=new Map();
   subs.forEach(sb=>{const u=nid(sb.a),v=nid(sb.b);if(u===v)return;const k=u<v?u+'|'+v:v+'|'+u;if(emap.has(k)){if(sb.cut)E[emap.get(k)].cut=1;return}emap.set(k,E.length);E.push({u,v,cut:sb.cut?1:0,e:{r:sb.r,a:nodes[u],b:nodes[v],sa:sb.sa,sb:sb.sb}})});
@@ -2912,7 +2914,8 @@ function boolArrange(FL,CL,gap,snap){
   negs.forEach(n=>{const q=nodes[tail(n.hs[0])];let best=null;pos.forEach((c,i)=>{if(c.comp===n.comp||!inCyc(q,c))return;if(!best||c.area<best.c.area)best={c,i}});if(best){FC[best.i].cycles.push(n);fo[C.indexOf(n)]=best.i}});
   const seqOf=c=>c.hs.map(h=>({e:E[h>>1].e,f:!(h&1)}));
   /* which shapes cover each cell (a point inside it is tested against every shape) */
-  FC.forEach(fc=>{const q=boolInterior({rings:fc.cycles.map(c=>({pts:c.P}))});fc.q=q;fc.sig=q?FL.reduce((a,S,i)=>boolIn(q,S)?a.concat(i):a,[]):[];fc.key=fc.sig.join(',');
+  const FLB=FL.map(S=>boolBox(S));/* build 308: a shape's box is checked before the exact point-in-shape test */
+  FC.forEach(fc=>{const q=boolInterior({rings:fc.cycles.map(c=>({pts:c.P}))});fc.q=q;fc.sig=q?FL.reduce((a,S,i)=>{const B=FLB[i];return q[0]<B[0]||q[0]>B[2]||q[1]<B[1]||q[1]>B[3]?a:(boolIn(q,S)?a.concat(i):a)},[]):[];fc.key=fc.sig.join(',');
     /* build 307: a closed area that no shape covers - between lines, between shapes, a shape and a line, the hole in a ring of shapes - is a region too (Illustrator) */if(!fc.key&&q)fc.key='L'+fc.id});
   const fof=h=>fo[cyc[h]];
   /* two cells with the same cover are one region: the line between them is only a crossing inside ONE shape (a compound path over itself) */
@@ -2927,7 +2930,9 @@ function boolArrange(FL,CL,gap,snap){
       fc.sliver=1;fc.sig=FC[best].sig;fc.key=FC[best].key;gp[gf(i)]=gf(best)})}
   for(let h=0;h<NH;h+=2){const l=fof(h),r=fof(h+1);if(l>=0&&r>=0&&l!==r&&!E[h>>1].cut&&FC[l].key&&FC[l].key===FC[r].key)gp[gf(l)]=gf(r)}
   /* the outline of a set of cells: the half-edges with a chosen cell on the left and none on the right, chained */
-  const union=set=>{const ids=new Set();[...set].forEach(f=>(f.ids||[f.id]).forEach(i=>ids.add(i)));const kept=[];for(let h=0;h<NH;h++){const l=fof(h),r=fof(h^1);if(l>=0&&ids.has(l)&&!(r>=0&&ids.has(r)))kept.push(h)}
+  /* build 308: the half-edges of every cell, listed once - the outline of a region looks only at its own edges (it used to scan every edge of the drawing for every region: seconds on a busy logo) */
+  const HBF=new Map();for(let h=0;h<NH;h++){const l=fof(h);if(l<0)continue;let A=HBF.get(l);if(!A){A=[];HBF.set(l,A)}A.push(h)}
+  const union=set=>{const ids=new Set();[...set].forEach(f=>(f.ids||[f.id]).forEach(i=>ids.add(i)));const kept=[];ids.forEach(l=>{const A=HBF.get(l);if(A)for(const h of A){const r=fof(h^1);if(!(r>=0&&ids.has(r)))kept.push(h)}});kept.sort((a,b)=>a-b);
     const isK=new Set(kept),used=new Set(),loops=[];
     for(const h0 of kept){if(used.has(h0))continue;const seq=[];let h=h0,g=0;while(h!=null&&!used.has(h)&&g++<NH+4){used.add(h);seq.push({e:E[h>>1].e,f:!(h&1)});const L=out[head(h)];let nx=null;for(let k=1;k<=L.length;k++){const c=L[((idx[h^1]-k)%L.length+L.length)%L.length];if(isK.has(c)){nx=c;break}}h=nx==null||nx===h0||used.has(nx)?null:nx}
       if(seq.length>=2)loops.push(seq)}
