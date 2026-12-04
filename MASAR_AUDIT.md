@@ -1095,3 +1095,16 @@ The owner's photos came from an old demo file (gold selection points), so every 
   - `tests/lib.js` و `cloud.js` بقوا يكتبوا من جوه الصفحة ويعملوا reload.
   - `doc` و `pm` بيرجعوا يحطّوا `masar.home.start` بعد ما يمسحوا الـ storage.
 - **التشغيل الكامل (246 اختبار، 3 مع بعض، سيرفر الموديلات شغال):** كله عدّى. الوحيد اللي وقع كان doc واتصلّح، وبيعدّي لوحده.
+
+## build 308 (تكملة) — قايمة الأخطاء القديمة (1 لـ 28) اتراجعت واحدة واحدة
+- **#24 Appearance:** الـ fill أو الـ stroke الإضافي بقى ياخد gradient (من الشيب ← تاب Gradient، أو من لوحة Gradient والصف متحدد)، واللون العادي بيشيله، والـ undo شغال. اتضاف للقايمة New Art Has Basic Appearance و Hide Thumbnail و Redefine Graphic Style و Show All Hidden Attributes. (`tests/apgrad.js`، `tests/apmenu.js`؛ و `ap.js` و `appear.js` اتحدّثوا لأن كل صف بقى تحته صف Opacity زي Illustrator)
+- **#25 Stroke:** اللوحة كاملة زي Illustrator (Weight، Cap، Corner، Limit، Align Stroke، Dashed، Arrowheads، Scale، Align، Profile).
+- **#28 Align:**
+  - أوبجكت واحد بيتعمله align على الـ artboard.
+  - كليك على أوبجكت من التحديد بيخليه Key Object: Align To بيتحوّل لوحده، وده شغال حتى واللوحة مقفولة.
+  - كليك تاني على الـ key أو Esc بيلغيه، والسحب لسه بيحرّك التحديد. (`tests/align308.js`)
+- **#26 الليرز بتختفي:** fuzz بـ 4 seeds × 250 خطوة: 0 مشاكل. الإنذار اللي ظهر الأول كان ليرز مقفولة، وده طبيعي، والفحص اتصلّح.
+- **#27 اللون أو الشكل بيختفي:** اتجرب 7 أدوات رسم × 5 طرق تلوين، وكمان hex والسلايدرز و Color Picker و CMYK واللون قبل الرسم؛ مفيش حاجة اختفت. (`tests/colorvis.js`) لو لسه بتحصل محتاجين فيديو.
+- **Shape Builder على رسمة تقيلة (70 شكل + 20 خط، حوالي 1900 منطقة):** أول hover كان 1.15 ثانية وبقى 0.3، والـ rebuild بعد الكليك كان 1.46 ثانية وبقى 0.4. (`tests/sbdperf.js`)
+- **النص في السداسي:** اتجرب بأداة Polygon، عربي وإنجليزي، وعلى 3 مستويات zoom، وملفوف: مفيش سطر واحد.
+- **Free Transform:** الإطار بيفضل ملفوف بعد اللف (Selection و Free Transform)، وبعد Free Distort بيرجع مستقيم زي Illustrator. يعني مش غلط.
