@@ -8245,9 +8245,12 @@ function refresh(){if(P.style.display==='none'&&!document.querySelector('#albar'
 /* key object: a click on one of the selected objects (Align To = Key Object) marks it; it gets a bold outline and never moves */
 /* key object (build 309): only with Align To = Key Object - a click on one of the selected objects marks it (bold outline, it never moves); a click on it again clears it.
    Otherwise a click on one object of a multiple selection selects just that object (the build 308 automatic key object took that click away) */
-cv.addEventListener('pointerdown',e=>{if(AL.to!=='key'||sel.size<2||e.button!==0||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey)return;
+let KC=null;/* a plain click (no drag) marks the key object; a drag still moves the whole selection (Illustrator) */
+cv.addEventListener('pointerdown',e=>{KC=null;if(AL.to!=='key'||sel.size<2||e.button!==0||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey)return;
   const t=document.elementFromPoint(e.clientX,e.clientY),g=t&&t.closest&&t.closest('#layer>g'),o=g&&g.__o;
-  if(o&&sel.has(o)&&pick(o)){AL.key=AL.key===o?null:o;e.stopImmediatePropagation();e.preventDefault();draw();refresh()}},true);
+  if(o&&sel.has(o)&&pick(o))KC={o,x:e.clientX,y:e.clientY,S:new Set(sel)}},true);
+addEventListener('pointerup',e=>{const k=KC;KC=null;if(!k||Math.hypot(e.clientX-k.x,e.clientY-k.y)>3)return;
+  setTimeout(()=>{if(!objs.includes(k.o))return;sel=new Set([...k.S].filter(q=>objs.includes(q)));AL.key=AL.key===k.o?null:k.o;draw();refresh()},0)},true);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&AL.key){AL.key=null;if(AL.to==='key')AL.to='sel';draw();refresh()}});
 DK.reg('align','Align','<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 3v18"/><rect x="7" y="5" width="13" height="5" fill="currentColor" stroke="none"/><rect x="7" y="14" width="8" height="5" fill="currentColor" stroke="none"/></svg>',P,{dw:280,open:()=>{P.style.display='block';refresh()},close:()=>{P.style.display='none'},refresh});
 window.alRefresh=refresh;
