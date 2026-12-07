@@ -14394,6 +14394,26 @@ window.MBR={index,openSearch:()=>openSearch(R.querySelector('#mbsearch')),openWs
 /* build 309: the hover outline never outlives its object - after Unite / Shape Builder / delete / undo the outline of a removed shape stayed drawn and looked like a stray line inside the result */
 {const _d=draw;draw=function(){const r=_d.apply(this,arguments);try{const hv=document.getElementById('hov');if(hv&&hv.firstChild&&(hv.__o?!objs.includes(hv.__o)||!hv.__o.g.isConnected:!hv.__tl)){hv.replaceChildren();hv.__o=null}}catch(_){}return r}}
 {const _c=commit;commit=function(){const r=_c.apply(this,arguments);try{const hv=document.getElementById('hov');if(hv&&!hv.__tl){hv.replaceChildren();hv.__o=null}}catch(_){}return r}}
+/* build 309: submenus with "menu aim" (Illustrator / every desktop app): the open submenu stays while the pointer travels toward it, even across other rows;
+   another row takes over only if the pointer rests on it. Pure :hover switched (or closed) the submenu on the way, so the click hit the wrong item or nothing */
+(()=>{const st=document.createElement('style');st.textContent='.mdd .mi.has:hover>.msub,#pmMn .mi.has:hover>.msub{display:none}.mdd .mi.has.kopen>.msub,#pmMn .mi.has.kopen>.msub{display:block}.mdd .mi.has.kopen>button,#pmMn .mi.has.kopen>button{background:var(--acc);color:var(--accink)}';document.head.appendChild(st);
+  const P=[];let T=null;
+  document.addEventListener('pointermove',e=>{P.push([e.clientX,e.clientY]);if(P.length>4)P.shift()},true);
+  const toward=sub=>{if(!sub||P.length<2)return false;const r=sub.getBoundingClientRect();if(!r.width)return false;const a=P[0],b=P[P.length-1];
+    const nx=b[0]<=r.left?r.left:r.right;/* the submenu's near edge */const left=nx===r.left;const dx=left?nx-b[0]:b[0]-nx;if(dx<-2)return false;
+    const sx=b[0]-a[0];if(left?sx<0:sx>0)return false;/* moving away from it */
+    const cross=(p,q,o)=>(q[0]-p[0])*(o[1]-p[1])-(q[1]-p[1])*(o[0]-p[0]);const A=a,B=[nx,r.top-6],C=[nx,r.bottom+6];const d1=cross(A,B,b),d2=cross(B,C,b),d3=cross(C,A,b);
+    const neg=d1<0||d2<0||d3<0,pos=d1>0||d2>0||d3>0;return!(neg&&pos)};
+  /* the submenu is placed in window coordinates (position:fixed): a menu that scrolls (long right-click menu on a short window) clipped its submenus - they opened but could not be seen or clicked */
+  const place=row=>{const sub=row.querySelector(':scope>.msub');if(!sub)return;sub.style.position='fixed';sub.style.zIndex='9400';sub.style.right='auto';const r=row.getBoundingClientRect(),w=sub.offsetWidth||220,h=sub.offsetHeight||100;
+    let x=r.right-2,y=r.top-5;if(x+w>innerWidth-4)x=Math.max(4,r.left-w+2);if(y+h>innerHeight-4)y=Math.max(4,innerHeight-4-h);sub.style.left=x+'px';sub.style.top=y+'px';if(h>innerHeight-8){sub.style.maxHeight=(innerHeight-8)+'px';sub.style.overflowY='auto'}};
+  const setOpen=(row)=>{const par=row.parentElement;[...par.children].forEach(c=>{if(c!==row&&c.classList){c.classList.remove('kopen');c.querySelectorAll('.kopen').forEach(k=>k.classList.remove('kopen'))}});if(row.classList.contains('has')){row.classList.add('kopen');place(row)}};
+  new MutationObserver(M=>M.forEach(m=>{const r=m.target;if(r.classList&&r.classList.contains('kopen')&&r.classList.contains('has')&&m.oldValue&&!/\bkopen\b/.test(m.oldValue))place(r)})).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class'],attributeOldValue:true});
+  document.addEventListener('pointerover',e=>{const row=e.target.closest&&e.target.closest('.mi');if(!row||!row.closest('.mdd,#pmMn'))return;
+    const par=row.parentElement,open=[...par.children].find(c=>c.classList&&c.classList.contains('kopen')&&c!==row);clearTimeout(T);
+    const tw=open&&toward(open.querySelector(':scope>.msub'));if(tw){T=setTimeout(()=>{if(row.matches(':hover'))setOpen(row)},320)}else setOpen(row)},true);
+  /* a row without a submenu that the pointer rests on closes its sibling's submenu (after the same grace time) */
+})();
 /*TOOLS-END*/
 })();
 </script>

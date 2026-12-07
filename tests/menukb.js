@@ -6,7 +6,7 @@ const openMenu=()=>pg.evaluate(()=>[...document.querySelectorAll('.mdd')].filter
 const focused=()=>pg.evaluate(()=>{const f=document.activeElement;return f&&f.closest('.mdd')?(f.querySelector('em')||{}).textContent:null});
 await setup();
 await pg.keyboard.press('Alt+f');await pg.waitForTimeout(200);chk('Alt+F opens File and focuses its first item',(await focused())==='New…',await focused());
-await pg.keyboard.press('ArrowDown');await pg.keyboard.press('ArrowDown');await pg.waitForTimeout(100);chk('ArrowDown ×2 → Place… (skipping separators correctly)',(await focused())==='Place…',await focused());
+await pg.keyboard.press('ArrowDown');await pg.keyboard.press('ArrowDown');await pg.waitForTimeout(100);chk('ArrowDown ×2 → Open Recent Files (the order of Illustrator File menu)',(await focused())==='Open Recent Files',await focused());
 await pg.keyboard.press('ArrowUp');await pg.waitForTimeout(80);chk('ArrowUp goes back',(await focused())==='Open…',await focused());
 await pg.keyboard.press('ArrowRight');await pg.waitForTimeout(150);chk('ArrowRight moves to the Edit menu',(await focused())==='Undo',await focused());
 await pg.keyboard.press('ArrowLeft');await pg.waitForTimeout(150);chk('ArrowLeft goes back to File',(await focused())==='New…',await focused());
