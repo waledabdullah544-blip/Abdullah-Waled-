@@ -10961,7 +10961,7 @@ const TFU='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.6/dist/';
 const MODELS=[{id:'pro',n:'Pro · best edges, hair & fur, any subject (BEN2, 220 MB)'},{id:'balanced',n:'Balanced · any subject, works on every computer (IS-Net, 170 MB)'},{id:'studio',n:'Studio · finest hair & detail, needs WebGPU (BiRefNet lite, 110–215 MB)'},{id:'fast',n:'Fast · portraits only (MODNet, 7 MB)'}];
 function W(){
   let TF=null;const C={},SPEC={pro:{id:'onnx-community/BEN2-ONNX',dt:()=>'fp16',sig:false,mm:false},balanced:{id:'BritishWerewolf/IS-Net',dt:()=>'fp32',sig:false,mm:true,pre:{s:1024,m:[.5,.5,.5],d:[1,1,1]}},fast:{id:'Xenova/modnet',dt:d=>d==='webgpu'?'fp32':'q8',sig:false},studio:{id:'onnx-community/BiRefNet_lite-ONNX',dt:(d,h)=>d==='webgpu'&&h?'fp16':'fp32',sig:true}};
-  async function tf(){if(!TF){TF=await import(TFU+'transformers.min.js');TF.env.allowLocalModels=false;TF.env.backends.onnx.wasm.wasmPaths=TFU;TF.env.backends.onnx.wasm.numThreads=1}return TF}
+  async function tf(){if(!TF){TF=await import(TFU+'transformers.min.js');TF.env.allowLocalModels=false;TF.env.backends.onnx.wasm.wasmPaths=TFU;TF.env.backends.onnx.wasm.numThreads=(self.crossOriginIsolated?Math.max(1,Math.min(8,(self.navigator&&navigator.hardwareConcurrency)||4)):1)/* build 309: every CPU core when the page is cross-origin isolated (COOP + COEP headers) - several times faster than one thread */}return TF}
   /* the CPU (WASM) build has a hard memory ceiling: no arena, no extra graph copies */
   const so=d=>d==='wasm'?{graphOptimizationLevel:'basic',enableCpuMemArena:false,enableMemPattern:false}:{};
   async function get(k,id){if(C[k])return C[k];const T=await tf(),S=SPEC[k];let dev='wasm',f16=false;
@@ -10978,7 +10978,7 @@ function W(){
     const r=await fetch(url);if(!r.ok)throw new Error('Model download failed (HTTP '+r.status+').');const tot=+r.headers.get('content-length')||0,rd=r.body.getReader(),parts=[];let got=0;
     for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;postMessage({t:'prog',id,f:url,l:got,s:tot||got})}
     const u8=new Uint8Array(got);let o=0;parts.forEach(p=>{u8.set(p,o);o+=p.length});try{if(cache)await cache.put(url,new Response(u8.buffer.slice(0),{headers:{'content-type':'application/octet-stream'}}))}catch(_){}return u8.buffer}
-  async function upLoad(k,id){if(UPS[k])return UPS[k];if(!self.ort){importScripts(ORTU+'ort.webgpu.min.js');ort.env.wasm.wasmPaths=ORTU;ort.env.wasm.numThreads=1}
+  async function upLoad(k,id){if(UPS[k])return UPS[k];if(!self.ort){importScripts(ORTU+'ort.webgpu.min.js');ort.env.wasm.wasmPaths=ORTU;ort.env.wasm.numThreads=(self.crossOriginIsolated?Math.max(1,Math.min(8,(self.navigator&&navigator.hardwareConcurrency)||4)):1)}
     const S=UPM[k],buf=await fetchCached(S.m,id),opt={graphOptimizationLevel:'all'};if(S.d)opt.externalData=[{path:'model.data',data:new Uint8Array(await fetchCached(S.d,id))}];
     let s=null,ep='wasm';if(self.navigator&&navigator.gpu){try{s=await ort.InferenceSession.create(buf,{...opt,executionProviders:['webgpu']});ep='webgpu'}catch(_){s=null}}
     if(!s){s=await ort.InferenceSession.create(buf,{...opt,executionProviders:['wasm']});ep='wasm'}return UPS[k]={s,ep,T:S.T,pad:S.pad,name:s.inputNames[0]}}
@@ -11023,7 +11023,7 @@ function W(){
     const H=mk.dims[mk.dims.length-2],W=mk.dims[mk.dims.length-1],n=mk.dims[mk.dims.length-3];let best=0;for(let i=1;i<sc.length;i++)if(sc[i]>sc[best])best=i;
     const pick=m.size>=0&&m.size<n?m.size:best,u=new Uint8Array(H*W),off=pick*H*W;for(let i=0;i<H*W;i++)u[i]=mk.data[off+i]?255:0;
     postMessage({t:'sres',id:m.id,w:W,h:H,data:u,pick,n,score:sc[pick]},[u.buffer])}
-  onmessage=async e=>{const m=e.data;try{if(m.cmd==='sam_embed'||m.cmd==='sam_point'){await sam(m);return}if(m.cmd==='upscale'){await upscale(m);return}if(m.cmd!=='run')return;const T=await tf(),M=await get(m.model,m.id);postMessage({t:'dev',id:m.id,dev:M.dev,dt:M.dt});
+  onmessage=async e=>{const m=e.data;try{if(m.cmd==='warm'){/* build 309: the model is loaded while the user looks at the image - the click then only runs it */try{await tf();await get(m.model,m.id)}catch(_){}postMessage({t:'warm',id:m.id});return}if(m.cmd==='sam_embed'||m.cmd==='sam_point'){await sam(m);return}if(m.cmd==='upscale'){await upscale(m);return}if(m.cmd!=='run')return;const T=await tf(),M=await get(m.model,m.id);postMessage({t:'dev',id:m.id,dev:M.dev,dt:M.dt});
       const img=await T.RawImage.fromBlob(m.blob),nm=(M.model.sessions&&M.model.sessions.model&&M.model.sessions.model.inputNames||['input'])[0];
       /* BiRefNet has a fixed 1024 x 1024 input; it needs GPU memory (the CPU/WASM build is limited to 2 GB) */
       let res=null;try{let pixel_values;if(M.pre){/* own pre-processing: the model's published processor type is unknown to transformers.js */const q=M.pre,r=(await img.resize(q.s,q.s)).rgb(),N2=q.s*q.s,f=new Float32Array(3*N2),d=r.data;for(let i=0;i<N2;i++){f[i]=(d[i*3]/255-q.m[0])/q.d[0];f[N2+i]=(d[i*3+1]/255-q.m[1])/q.d[1];f[2*N2+i]=(d[i*3+2]/255-q.m[2])/q.d[2]}pixel_values=new T.Tensor('float32',f,[1,3,q.s,q.s])}else pixel_values=(await M.proc(img)).pixel_values;res=await M.model({[nm]:pixel_values})}catch(er){const t=String(er&&er.message||er);throw new Error(m.model==='studio'&&/^\d+$/.test(t)?'Studio needs WebGPU and enough graphics memory on this computer.':t)}
@@ -11036,7 +11036,7 @@ function W(){
 const RB={w:null,jobs:new Map(),n:0,busy:false};
 function rbCancel(){if(RB.w){RB.w.terminate();RB.w=null}RB.jobs.forEach(j=>j.no(new Error('Cancelled')));RB.jobs.clear()}
 function rbWorker(){if(RB.w)return RB.w;const url=URL.createObjectURL(new Blob(['const TFU='+JSON.stringify(TFU)+',ORTU='+JSON.stringify('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/')+';('+W.toString()+')()'],{type:'text/javascript'}));
-  const w=new Worker(url);w.onmessage=e=>{const m=e.data,j=RB.jobs.get(m.id);if(!j)return;
+  const w=new Worker(url);w.onmessage=e=>{const m=e.data,j=RB.jobs.get(m.id);if(!j)return;if(m.t==='warm'){RB.jobs.delete(m.id);j.ok&&j.ok(true);return}
     if(m.t==='prog'){j.files[m.f]=j.files[m.f]||{l:0,s:0};if(m.s)j.files[m.f].s=m.s;j.files[m.f].l=m.l;let L=0,S=0;for(const k in j.files){L+=j.files[k].l;S+=j.files[k].s}j.cb&&j.cb({phase:'download',f:S?Math.min(1,L/S):0,mb:L/1048576,tot:S/1048576})}
     else if(m.t==='dev'){j.dev=m.dev+' · '+m.dt;j.cb&&j.cb({phase:'infer',dev:j.dev})}
     else if(m.t==='res'){RB.jobs.delete(m.id);j.ok({w:m.w,h:m.h,data:m.data,dev:j.dev})}
@@ -11085,6 +11085,14 @@ function rbApplyMatte(o,im,url){const A=a=>im.getAttribute(a);
   const t=o.g.getAttribute('transform');if(t)n.g.setAttribute('transform',t);n.m=Object.assign({},o.m);try{n.bb=BBX(n)}catch(_){}
   sel=new Set([o,n]);dsSel=new Set();const ok=opmMake();if(ok){const g=[...sel][0];if(g)g.nm='Background removed'}try{if(ok&&window.genAdd)genAdd('Remove Background',url,+A('width'),+A('height'))}catch(_){}return ok}
 /* build 263: Pro (BEN2) is the default where the graphics card can run it (WebGPU); on a CPU-only computer Balanced stays the default (Pro still works there, slower) */
+/* build 309: when one image is selected and the chosen model is already in the browser's cache (used before), it is loaded in the background,
+   so Remove Background only has to run it - no download is ever started by just selecting an image */
+const RBW={done:new Set(),busy:false};
+async function rbWarm(){try{if(RBW.busy||!window.caches)return;const k=mdlKey();if(RBW.done.has(k))return;const L=[...sel];if(L.length!==1||!L[0].g.querySelector('image'))return;
+  const repo={pro:'BEN2-ONNX',balanced:'IS-Net',studio:'BiRefNet_lite-ONNX',fast:'modnet'}[k];if(!repo)return;
+  const names=await caches.keys();let hit=false;for(const n of names){if(!/transformers/i.test(n))continue;const c=await caches.open(n),ks=await c.keys();if(ks.some(r=>r.url.includes(repo)&&/\.onnx/.test(r.url))){hit=true;break}}if(!hit)return;
+  RBW.busy=true;const wk=rbWorker(),id=++RB.n;await new Promise(ok=>{RB.jobs.set(id,{ok,no:ok,cb:null,files:{}});wk.postMessage({cmd:'warm',id,model:k})});RBW.done.add(k)}catch(_){}finally{RBW.busy=false}}
+{const _d=draw;let t=0;draw=function(){const r=_d.apply(this,arguments);clearTimeout(t);t=setTimeout(()=>{if(!RB.busy&&!(window.RBAI&&RBAI.busy))rbWarm()},600);return r}}
 const mdlKey=()=>{try{const v=localStorage.getItem('masar.rbmodel');if(MODELS.some(m=>m.id===v))return v}catch(_){}return navigator.gpu?'pro':'balanced'};
 /* ---- contextual action bar (shown when exactly one image is selected) ---- */
 const BAR=document.createElement('div');BAR.id='rbctx';BAR.style.display='none';document.body.appendChild(BAR);
