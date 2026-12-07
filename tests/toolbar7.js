@@ -3,8 +3,13 @@ const L=require('./lib.js');
 (async()=>{const H=await L.open({page:{viewport:{width:1366,height:768}}}),pg=H.pg;let bad=0;const ok=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(x!==undefined&&!c?' '+JSON.stringify(x):''));if(!c)bad++};
 const heads=await pg.evaluate(()=>[...document.querySelectorAll('nav .sec.tb7')].filter(s=>s.style.display!=='none').map(s=>s.querySelector('.tbh').textContent));
 ok('headings Select / Shapes / Draw / Type / Modify / Navigation / Color',heads.join()==='Select,Shapes,Draw,Type,Modify,Navigation,Color',heads);
-const cnt=await pg.evaluate(()=>['bl','syn','mesh','abt','sbd','wt'].filter(t=>{const b=document.querySelector('nav [data-t="'+t+'"]');return b&&b.offsetWidth>0}).length);
-ok('every tool from before is still in the toolbar',cnt===6,cnt);
+const vis=await pg.evaluate(()=>['v','a','m','p','cu','br','t','ro','sbd','bl','h','z','abt','gr','ey'].filter(t=>{const b=document.querySelector('nav [data-t="'+t+'"]');return b&&b.offsetWidth>0}));
+ok('the default toolbar is Illustrator\'s short set',vis.length===15,vis);
+ok('the other tools are not in the bar but in All Tools (…)',await pg.evaluate(()=>['syn','mesh','wt','gr_col'].every(t=>{const b=document.querySelector('nav [data-t="'+t+'"]');return!b||b.offsetWidth===0})));
+await pg.click('#tbmore');ok('All Tools lists them (not dimmed)',await pg.evaluate(()=>['syn','mesh','wt'].every(t=>{const r=document.querySelector('#tbdrawer .tdi[data-t="'+t+'"]');return r&&!r.classList.contains('in')})));
+await pg.evaluate(()=>{const b=document.querySelector('#tbdrawer .tdm');b.click()});await pg.evaluate(()=>document.querySelector('#tbdrawer .tdmenu [data-a="adv"]').click());await pg.waitForTimeout(100);
+ok('Advanced shows every tool',await pg.evaluate(()=>['syn','mesh','wt','bl'].every(t=>{const b=document.querySelector('nav [data-t="'+t+'"]');return b&&b.offsetWidth>0})));
+await pg.evaluate(()=>{document.querySelector('#tbdrawer .tdm').click();document.querySelector('#tbdrawer .tdmenu [data-a="reset"]').click()});await pg.waitForTimeout(100);await pg.click('#tbmore');await pg.waitForTimeout(80);
 /* a tool still works with one click */
 await pg.click('nav [data-t="h"]');ok('click picks a tool',await pg.evaluate(()=>tool==='h'));
 /* open All Tools */

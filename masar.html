@@ -14226,7 +14226,7 @@ setTimeout(update,400);
 /* ======================= build 307: toolbar like Illustrator 2025 - category headings (Select, Shapes, Draw, Modify, Type, Navigation, Color), roomy spacing, "…" at the bottom opens All Tools: drag any tool into the toolbar, drag tools to reorder, drag a tool out to remove it ======================= */
 (()=>{
 const nav=document.querySelector('nav'),scr=nav&&nav.querySelector('#tbscroll');if(!scr)return;
-const KEY='masar.tb.v7',CATS=['Select','Shapes','Draw','Type','Modify','Navigation','Color'];
+const KEY='masar.tb.v9',CATS=['Select','Shapes','Draw','Type','Modify','Navigation','Color'];
 const fixed=new Set(['fsq','fsb','fssec','mdsec','dmBtn','smBtn']);
 /* top-level slots (single tools and flyout groups) */
 const FGL=()=>(typeof FG!=='undefined'&&FG)||window.FG||[];const fgOf=b=>FGL().find(x=>x.g===b);
@@ -14239,8 +14239,9 @@ const members=b=>{if(!b.classList.contains('fly'))return[b.dataset.t];const fg=f
   for(const f of builtin){const F=document.getElementById(f);if(!F)continue;const ids=[...F.querySelectorAll('button[data-t]')].map(x=>x.dataset.t);if(ids.includes(b.dataset.t))return ids}return[b.dataset.t]};
 const GM=new Proxy({},{get:(_,k)=>{const b=typeof k==='string'&&byK(k);return b?members(b):undefined}});
 const DEF={Select:['v','aBtn','mw','ls'],Shapes:['shapeBtn','ln'],Draw:['penBtn','cuBtn','br','shp'],Type:['tyBtn'],
-  Modify:['er','ro','sl','wt','ft','sbd','bl','syn','mesh','gr','gr_col','pg'],Navigation:['h','z','rv','abt','slc'],Color:['ey']};
-const BASIC=['v','aBtn','shapeBtn','penBtn','cuBtn','br','shp','tyBtn','er','ro','sl','sbd','bl','gr','h','z','abt','ey'];
+  Modify:['er','ro','sl','wt','ft','sbd','bl','syn','mesh','gr_col','pg'],Navigation:['h','z','rv','abt','slc'],Color:['gr','ey']};
+/* build 309: the default toolbar is Illustrator's own short set - the rest is one drag away in All Tools (…); Advanced (panel menu) shows everything */
+const BASIC=['v','aBtn','ls','shapeBtn','ln','penBtn','cuBtn','br','shp','tyBtn','er','ro','sl','sbd','bl','h','z','abt','gr','ey'];
 /* tool categories in All Tools (every tool, also the ones inside flyouts) */
 const TCAT={Select:['v','a','gs','mw','ls'],Shapes:['m','rr','l','po','sr','fl','ln','ar','spi','rgr','pgr','shp'],Draw:['p','ap','dp','cp','cu','pc','sm','pe','jn','br','bb'],
   Type:['t','at','tp','vt','vat','vtp','tt'],Modify:['er','sc','kn','ro','rf','sl','sh','wt','wa','tw','pu','bo','sca','cry','wri','ft','sbd','bl','syn','mesh','gr','pg','pgs','gr_col','gr_scol','gr_bar','gr_sbar','gr_line','gr_area','gr_pie'],
@@ -14249,7 +14250,7 @@ const TN=t=>(typeof TNAME!=='undefined'&&TNAME[t])||t,TK=t=>{const f=typeof FKEY
 const icoOf=t=>{const b=document.querySelector('button[data-t="'+t+'"]:not(.fly) svg')||document.querySelector('button[data-t="'+t+'"] svg');return b?b.outerHTML:''};
 /* state */
 let S=null;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(_){}
-const fresh=()=>({L:CATS.map(c=>({k:c,items:DEF[c].slice()})),hid:[],solo:[]});
+const fresh=adv=>({L:CATS.map(c=>({k:c,items:DEF[c].slice()})),hid:adv?[]:[...new Set(Object.values(DEF).flat())].filter(k=>!BASIC.includes(k)),solo:[]});
 function norm(){if(!S||!Array.isArray(S.L))S=fresh();S.hid=S.hid||[];S.solo=S.solo||[];CATS.forEach(c=>{if(!S.L.find(x=>x.k===c))S.L.push({k:c,items:[]})});
   const have=new Set(S.L.flatMap(x=>x.items));
   tops().forEach(b=>{const k=b.dataset.tk;if(have.has(k))return;const c=CATS.find(c=>DEF[c].includes(k))||'Modify';S.L.find(x=>x.k===c).items.push(k);have.add(k)});
@@ -14297,8 +14298,8 @@ const oldEd=document.getElementById('tbed');if(oldEd)oldEd.remove();
 drawer.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.classList.contains('tdx')){openDrawer(false);return}
   if(b.classList.contains('tdm')){const m=drawer.querySelector('.tdmenu');m.style.display=m.style.display==='none'?'block':'none';return}
-  const a=b.dataset.a;if(a==='reset'||a==='adv'){S=fresh();save();apply()}
-  else if(a==='basic'){S=fresh();S.hid=tops().map(x=>x.dataset.tk).filter(k=>!BASIC.includes(k));save();apply()}});
+  const a=b.dataset.a;if(a==='adv'){S=fresh(true);save();apply()}
+  else if(a==='reset'||a==='basic'){S=fresh();S.hid=tops().map(x=>x.dataset.tk).filter(k=>!BASIC.includes(k));save();apply()}});
 addEventListener('pointerdown',e=>{if(drawer.style.display==='none'||DR)return;if(drawer.contains(e.target)||nav.contains(e.target))return;openDrawer(false)},true);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&drawer.style.display!=='none'&&!DR){openDrawer(false)}});
 addEventListener('resize',()=>{if(drawer.style.display!=='none')placeDrawer()});
@@ -14333,8 +14334,8 @@ addEventListener('pointerup',endDrag,true);addEventListener('pointercancel',endD
 /* look */
 const st=document.createElement('style');st.textContent=
  'nav .sec.tb7{display:flex;flex-direction:column;align-items:center;gap:4px;padding:2px 0 6px;border-bottom:0!important}'+
- 'nav.cols2 .sec.tb7{display:grid;grid-template-columns:repeat(2,32px);justify-content:center;gap:4px 6px}'+
- 'nav .sec.tb7>.tbh{display:block;grid-column:1/-1;justify-self:center;font:11px/1 "Segoe UI",system-ui,sans-serif;color:var(--mute,#9a9a9a);margin:6px 0 3px;white-space:nowrap;pointer-events:none;user-select:none}'+
+ 'nav.cols2 .sec.tb7{display:grid;grid-template-columns:repeat(2,32px);justify-content:center;gap:7px 8px}'+
+ 'nav .sec.tb7>.tbh{display:block;grid-column:1/-1;justify-self:center;font:11px/1 "Segoe UI",system-ui,sans-serif;color:var(--mute,#9a9a9a);margin:10px 0 4px;white-space:nowrap;pointer-events:none;user-select:none}'+
  'nav:not(.cols2) .sec.tb7>.tbh{font-size:9px;max-width:44px;overflow:hidden;text-overflow:ellipsis}'+
  'nav.cols2{width:92px}#tbscroll{gap:0!important}nav #fssec .sl,nav #mdsec .sl{display:none!important}nav #fssec{margin-top:2px}'+
  '#tbmore{margin:6px auto 8px;width:32px;height:24px}#tbmore.on{background:var(--hov)}'+
