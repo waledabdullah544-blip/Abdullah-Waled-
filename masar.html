@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 308</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 309</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -14263,7 +14263,7 @@ function norm(){if(!S||!Array.isArray(S.L))S=fresh();S.hid=S.hid||[];S.solo=S.so
   const have=new Set(S.L.flatMap(x=>x.items));
   tops().forEach(b=>{const k=b.dataset.tk;if(have.has(k))return;const c=CATS.find(c=>DEF[c].includes(k))||'Modify';S.L.find(x=>x.k===c).items.push(k);have.add(k)});
   S.solo=S.solo.filter(t=>typeof TNAME!=='undefined'&&TNAME[t]);S.L.forEach(x=>{x.items=x.items.filter(k=>k.startsWith('solo:')?S.solo.includes(k.slice(5)):!!byK(k))})}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}};
+const save=()=>{try{if(typeof SAVEDS!=='undefined'&&SAVEDS)return;localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}};
 /* sections with headings */
 const secOf={};const fssec=scr.querySelector('#fssec');
 CATS.forEach(c=>{const d=document.createElement('div');d.className='sec tb7';d.setAttribute('role','group');d.setAttribute('aria-label',c);d.dataset.cat=c;d.innerHTML='<span class="tbh">'+c+'</span>';secOf[c]=d});
@@ -14360,7 +14360,10 @@ const st=document.createElement('style');st.textContent=
  '#tbmark{position:fixed;z-index:98;display:none;background:var(--brand,#2680eb);border-radius:1px;pointer-events:none;box-shadow:0 0 0 1px rgba(38,128,235,.35)}';
 document.head.appendChild(st);
 norm();apply();
-window.TB7={S:()=>S,apply,openDrawer,inBar,secOf,reset:()=>{S=fresh();save();apply()}};
+/* build 309: a workspace (Masar Photo) can show its own short set of tools without touching the saved toolbar */
+let SAVEDS=null;const useSet=keys=>{if(keys){if(!SAVEDS)SAVEDS=JSON.parse(JSON.stringify(S));S=fresh(true);S.hid=tops().map(x=>x.dataset.tk).filter(k=>!keys.includes(k));apply()}else if(SAVEDS){S=SAVEDS;SAVEDS=null;apply()}};
+const _save0=save;
+window.TB7={S:()=>S,apply,openDrawer,inBar,secOf,useSet,reset:()=>{S=fresh();save();apply()}};
 })();
 /* ======================= build 307: top right of the menu bar like Illustrator - Search (any menu command or tool) and the Workspace switcher ======================= */
 (()=>{const bar=document.getElementById('mbar');if(!bar)return;
@@ -14423,6 +14426,35 @@ window.MBR={index,openSearch:()=>openSearch(R.querySelector('#mbsearch')),openWs
     const tw=open&&toward(open.querySelector(':scope>.msub'));if(tw){T=setTimeout(()=>{if(row.matches(':hover'))setOpen(row)},320)}else setOpen(row)},true);
   /* a row without a submenu that the pointer rests on closes its sibling's submenu (after the same grace time) */
 })();
+/* ======================= build 309: Masar Vector / Masar Photo - two workspaces, each with its own open document, undo history, panels and toolbar.
+   The selection can be dragged onto the other workspace's button (or copied and pasted) to bring it there - like dragging from Photoshop into Illustrator ======================= */
+(()=>{const R=document.getElementById('mbright');if(!R)return;
+const MODES={vector:{n:'Vector',full:'Masar Vector'},photo:{n:'Photo',full:'Masar Photo'}};
+const PHOTO_TOOLS=['v','ls','mw','tyBtn','shapeBtn','penBtn','br','er','ey','h','z','gr','abt'];
+let MODE='vector';const DOCS={vector:null,photo:null};
+const box=document.createElement('div');box.id='mbmode';box.setAttribute('role','tablist');box.innerHTML=Object.keys(MODES).map(k=>'<button type="button" role="tab" data-m="'+k+'" title="'+MODES[k].full+'">'+MODES[k].n+'</button>').join('');R.insertBefore(box,R.firstChild);
+const sync=()=>{box.querySelectorAll('button').forEach(b=>{const on=b.dataset.m===MODE;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});document.body.classList.toggle('mode-photo',MODE==='photo')};
+function snapDoc(){return{hist,hi,SAVEDHI,z,px,py,name:window.DOCNAME,named:window.DOCNAMED,dock:DK.serialize?DK.serialize():null,sel:[...sel]}}
+function switchMode(m){if(!MODES[m]||m===MODE)return false;try{if(typeof ted_s!=='undefined'&&ted_s)finishText()}catch(_){}try{if(typeof ISO!=='undefined'&&ISO)isoExit()}catch(_){}
+  st=null;DOCS[MODE]=snapDoc();const prev=MODE;MODE=m;
+  const D=DOCS[m];
+  if(D){hist=D.hist;hi=D.hi;restore(hist[hi],D.sel.filter(o=>hist[hi].some(x=>x.o===o)),[]);SAVEDHI=D.SAVEDHI;z=D.z;px=D.px;py=D.py;window.DOCNAME=D.name;window.DOCNAMED=D.named;
+    if(D.dock&&DK.restore){try{DK.reset&&DK.reset();DK.restore(D.dock)}catch(_){}}}
+  else{hist=[];hi=-1;docClear();window.DOCNAME=m==='photo'?'Untitled-Photo':'Untitled-1';if(m==='photo'){try{window.wsApply&&wsApply('Painting')}catch(_){}}}
+  TB7&&TB7.useSet(m==='photo'?PHOTO_TOOLS:null);
+  try{localStorage.setItem('masar.mode',m)}catch(_){}sync();try{view()}catch(_){}draw();tb5Msg(MODES[m].full);return true}
+box.addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(b)switchMode(b.dataset.m)});
+/* drag the selection onto the other workspace's button: a copy goes there (the move on this side is taken back) */
+let over=null;
+addEventListener('pointermove',e=>{const dragging=typeof st!=='undefined'&&st&&st.mode==='move';let b=null;if(dragging){const t=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.closest&&x.closest('#mbmode button'));b=t&&t.closest('#mbmode button');if(b&&b.dataset.m===MODE)b=null}
+  if(b!==over){if(over)over.classList.remove('drop');over=b;if(b)b.classList.add('drop')}},true);
+addEventListener('pointerup',e=>{const b=over;if(!b)return;over=null;b.classList.remove('drop');const L=[...sel];if(!L.length)return;const target=b.dataset.m;
+  setTimeout(()=>{/* take the move back: the objects stay where they were in this document */if(hi>0&&hist[hi]&&hist[hi].pre){hi--;restore(hist[hi],L,[])}else{sel=new Set(L)}
+    sel=new Set(L.filter(o=>objs.includes(o)));if(!sel.size||!copySel())return;switchMode(target);pasteClip('center');tb5Msg('Copied to '+MODES[target].full)},0)},true);
+const st2=document.createElement('style');st2.textContent='#mbmode{display:flex;background:var(--field,#1e1e1e);border:1px solid var(--line,#1b1b1b);border-radius:6px;padding:2px;margin-right:6px}#mbmode button{height:22px!important;min-width:0!important;padding:0 10px!important;border-radius:4px!important;font:12px "Segoe UI",system-ui,sans-serif!important;color:var(--mute,#aaa)!important}#mbmode button.on{background:var(--acc)!important;color:var(--accink)!important}#mbmode button.drop{outline:2px solid var(--acc);outline-offset:1px;color:var(--ink)!important;background:var(--hov)!important}';document.head.appendChild(st2);
+window.MODE={get:()=>MODE,set:switchMode,docs:DOCS};
+try{const m=localStorage.getItem('masar.mode');if(m==='photo')setTimeout(()=>switchMode('photo'),0)}catch(_){}
+sync()})();
 /*TOOLS-END*/
 })();
 </script>
