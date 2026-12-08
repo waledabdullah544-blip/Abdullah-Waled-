@@ -23,7 +23,7 @@ await setup('text');await pg.click('#ctb button[data-a="outl"]');await pg.waitFo
 const errs=[];
 for(const k of Object.keys(mk)){const S=await pg.evaluate(k=>CTB.SETS[k].main.concat(CTB.SETS[k].more),k);
   for(const a of S){await setup(k);const subs=await pg.evaluate(a=>CTB.A[a][2]?1:(CTB.A[a][3]||[]).length,a);
-    for(let si=0;si<subs;si++){if(si)await setup(k);const e=await pg.evaluate(([a,si])=>{try{const A=CTB.A[a];if(A[2])A[2]();else A[3][si][1]();return null}catch(x){return String(x).slice(0,140)}},[a,si]);await pg.waitForTimeout(80);
+    for(let si=0;si<subs;si++){if(si)await setup(k);const e=await pg.evaluate(([a,si])=>{try{const A=CTB.A[a];if(A[2])A[2]();else if(A[3][si]!=='-')A[3][si][1]();return null}catch(x){return String(x).slice(0,140)}},[a,si]);await pg.waitForTimeout(80);
     await pg.evaluate(()=>{document.querySelectorAll('.fxm').forEach(m=>{const c=[...m.querySelectorAll('button')].find(b=>/Cancel|Close|No/.test(b.textContent));if(c)c.click();else m.remove()});document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))});
     if(e)errs.push(k+'/'+a+'#'+si+': '+e)}}}
 ok('every action in every context runs without an error',!errs.length&&!H.errs.length,{errs,page:H.errs.slice(0,5)});

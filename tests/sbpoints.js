@@ -1,0 +1,15 @@
+const L=require('./lib.js');(async()=>{const H=await L.open(),pg=H.pg;const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+const r=await pg.evaluate(()=>{const res={};const cnt=o=>[...o.g.querySelectorAll('path')].reduce((a,p)=>a+(getSP(p)||[]).reduce((b,sp)=>b+sp.pts.length-(sp.pts.length>1&&Math.hypot(sp.pts[0].x-sp.pts[sp.pts.length-1].x,sp.pts[0].y-sp.pts[sp.pts.length-1].y)<1e-3?1:0),0),0);
+ const run=(name,hs,pickAll)=>{objs.slice().forEach(o=>o.g.remove());objs.length=0;hs.forEach(h=>add(h));sel=new Set(objs);commit();draw();const C=SBX.cache();SBX.apply('merge',C.faces);const m=objs.filter(o=>!o.g.querySelector('path[fill="none"]'));res[name]=m.map(cnt)};
+ run('rectLine',['<rect x="100" y="100" width="200" height="120" fill="#2c2"/>','<path d="M60 160C150 60 250 260 340 160" fill="none" stroke="#000"/>']);
+ run('rect2lines',['<rect x="100" y="100" width="200" height="120" fill="#2c2"/>','<path d="M60 160L340 150" fill="none" stroke="#000"/>','<path d="M200 60L210 260" fill="none" stroke="#000"/>']);
+ run('circle4lines',['<circle cx="200" cy="200" r="90" fill="#2c2"/>','<path d="M60 200L340 200" fill="none" stroke="#000"/>','<path d="M200 60L200 340" fill="none" stroke="#000"/>','<path d="M80 80L320 320" fill="none" stroke="#000"/>']);
+ run('twoCircles',['<circle cx="200" cy="200" r="80" fill="#2c2"/>','<circle cx="280" cy="200" r="80" fill="#c22"/>']);
+ return res});
+const ok=(n,c)=>console.log((c?'PASS ':'FAIL ')+n);
+console.log(JSON.stringify(r));
+ok('rect split by a curve, merged back = 4 anchors',r.rectLine.length===1&&r.rectLine[0]===4);
+ok('rect split by two lines, merged back = 4 anchors',r.rect2lines.length===1&&r.rect2lines[0]===4);
+ok('circle split by 3 lines, merged back = 4 anchors',r.circle4lines.length===1&&r.circle4lines[0]===4);
+ok('two circles merged: no extra anchors (<=8)',r.twoCircles.length===1&&r.twoCircles[0]<=8);
+ok('no page errors',!errs.length);await H.b.close()})();
