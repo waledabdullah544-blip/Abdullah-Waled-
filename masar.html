@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 310</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 311</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -11026,7 +11026,18 @@ function W(){
     const H=mk.dims[mk.dims.length-2],W=mk.dims[mk.dims.length-1],n=mk.dims[mk.dims.length-3];let best=0;for(let i=1;i<sc.length;i++)if(sc[i]>sc[best])best=i;
     const pick=m.size>=0&&m.size<n?m.size:best,u=new Uint8Array(H*W),off=pick*H*W;for(let i=0;i<H*W;i++)u[i]=mk.data[off+i]?255:0;
     postMessage({t:'sres',id:m.id,w:W,h:H,data:u,pick,n,score:sc[pick]},[u.buffer])}
-  onmessage=async e=>{const m=e.data;try{if(m.cmd==='warm'){/* build 309: the model is loaded while the user looks at the image - the click then only runs it */try{await tf();await get(m.model,m.id)}catch(_){}postMessage({t:'warm',id:m.id});return}if(m.cmd==='sam_embed'||m.cmd==='sam_point'){await sam(m);return}if(m.cmd==='upscale'){await upscale(m);return}if(m.cmd!=='run')return;const T=await tf(),M=await get(m.model,m.id);postMessage({t:'dev',id:m.id,dev:M.dev,dt:M.dt});
+  /* ---- build 312: Remove Tool - LaMa (Apache-2.0, Samsung Research) big-mask inpainting, 512×512, runs in this worker ---- */
+  const LAMA='https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx';let LMP=null;
+  function lamaLoad(id){return LMP||(LMP=(async()=>{if(!self.ort){importScripts(ORTU+'ort.webgpu.min.js');ort.env.wasm.wasmPaths=ORTU;ort.env.wasm.numThreads=(self.crossOriginIsolated?Math.max(1,Math.min(8,(self.navigator&&navigator.hardwareConcurrency)||4)):1)}const buf=await fetchCached(LAMA,id),opt={graphOptimizationLevel:'all'};
+    let s=null,ep='wasm';if(self.navigator&&navigator.gpu){try{s=await ort.InferenceSession.create(buf,{...opt,executionProviders:['webgpu']});ep='webgpu'}catch(_){s=null}}
+    if(!s){s=await ort.InferenceSession.create(buf,{...opt,executionProviders:['wasm']});ep='wasm'}return{s,ep}})().catch(e=>{LMP=null;throw e}))}
+  async function lama(m){const L=await lamaLoad(m.id);postMessage({t:'dev',id:m.id,dev:L.ep,dt:'lama'});const N=512*512,img=new Float32Array(3*N),mk=new Float32Array(N),src=m.rgba,msk=m.mask;
+    for(let i=0;i<N;i++){img[i]=src[i*4]/255;img[N+i]=src[i*4+1]/255;img[2*N+i]=src[i*4+2]/255;mk[i]=msk[i]?1:0}
+    const ins=L.s.inputNames,feeds={[ins[0]]:new ort.Tensor('float32',img,[1,3,512,512]),[ins[1]]:new ort.Tensor('float32',mk,[1,1,512,512])};
+    const r=await L.s.run(feeds),o=r[L.s.outputNames[0]].data;let mx=0;for(let i=0;i<o.length;i+=97)if(o[i]>mx)mx=o[i];const k=mx>2?1:255;
+    const out=new Uint8ClampedArray(N*4);for(let i=0;i<N;i++){out[i*4]=o[i]*k;out[i*4+1]=o[N+i]*k;out[i*4+2]=o[2*N+i]*k;out[i*4+3]=255}
+    postMessage({t:'lres',id:m.id,rgba:out},[out.buffer])}
+  onmessage=async e=>{const m=e.data;try{if(m.cmd==='warm'){/* build 309: the model is loaded while the user looks at the image - the click then only runs it */try{await tf();await get(m.model,m.id)}catch(_){}postMessage({t:'warm',id:m.id});return}if(m.cmd==='sam_embed'||m.cmd==='sam_point'){await sam(m);return}if(m.cmd==='lama'){await lama(m);return}if(m.cmd==='lamawarm'){await lamaLoad(m.id);postMessage({t:'warm',id:m.id});return}if(m.cmd==='upscale'){await upscale(m);return}if(m.cmd!=='run')return;const T=await tf(),M=await get(m.model,m.id);postMessage({t:'dev',id:m.id,dev:M.dev,dt:M.dt});
       const img=await T.RawImage.fromBlob(m.blob),nm=(M.model.sessions&&M.model.sessions.model&&M.model.sessions.model.inputNames||['input'])[0];
       /* BiRefNet has a fixed 1024 x 1024 input; it needs GPU memory (the CPU/WASM build is limited to 2 GB) */
       let res=null;try{let pixel_values;if(M.pre){/* own pre-processing: the model's published processor type is unknown to transformers.js */const q=M.pre,r=(await img.resize(q.s,q.s)).rgb(),N2=q.s*q.s,f=new Float32Array(3*N2),d=r.data;for(let i=0;i<N2;i++){f[i]=(d[i*3]/255-q.m[0])/q.d[0];f[N2+i]=(d[i*3+1]/255-q.m[1])/q.d[1];f[2*N2+i]=(d[i*3+2]/255-q.m[2])/q.d[2]}pixel_values=new T.Tensor('float32',f,[1,3,q.s,q.s])}else pixel_values=(await M.proc(img)).pixel_values;res=await M.model({[nm]:pixel_values})}catch(er){const t=String(er&&er.message||er);throw new Error(m.model==='studio'&&/^\d+$/.test(t)?'Studio needs WebGPU and enough graphics memory on this computer.':t)}
@@ -11044,7 +11055,7 @@ function rbWorker(){if(RB.w)return RB.w;const url=URL.createObjectURL(new Blob([
     else if(m.t==='dev'){j.dev=m.dev+' · '+m.dt;j.cb&&j.cb({phase:'infer',dev:j.dev})}
     else if(m.t==='res'){RB.jobs.delete(m.id);j.ok({w:m.w,h:m.h,data:m.data,dev:j.dev})}
     else if(m.t==='uprog'){j.cb&&j.cb({phase:'tile',i:m.i,n:m.n})}else if(m.t==='upres'){RB.jobs.delete(m.id);j.ok(m)}
-    else if(m.t==='sdone'){RB.jobs.delete(m.id);j.ok({w:m.w,h:m.h})}else if(m.t==='sres'){RB.jobs.delete(m.id);j.ok(m)}
+    else if(m.t==='sdone'){RB.jobs.delete(m.id);j.ok({w:m.w,h:m.h})}else if(m.t==='lres'){RB.jobs.delete(m.id);j.ok(m)}else if(m.t==='sres'){RB.jobs.delete(m.id);j.ok(m)}
     else if(m.t==='err'){RB.jobs.delete(m.id);j.no(new Error(m.msg))}};
   w.onerror=e=>{const msg='The AI worker failed: '+(e.message||'unknown error');RB.jobs.forEach(j=>j.no(new Error(msg)));RB.jobs.clear();RB.w=null};return RB.w=w}
 /* image -> max 1024 px blob (the model never sees more) -> worker -> small 8-bit matte */
@@ -11130,6 +11141,8 @@ $b('.rbpk').addEventListener('click',()=>{const o=[...sel][0];if(o&&window.rbPic
 $b('.rbx').addEventListener('click',()=>{if(RB.busy){rbCancel();return}DISMISS=[...sel][0]||null;rbPos()});$b('.rbpt').addEventListener('click',()=>window.rbToPath());$b('.rbdc').addEventListener('click',()=>window.rbDieCut());$b('.rbed').addEventListener('click',()=>{const o=[...sel][0];if(o&&window.rbEditStart)window.rbEditStart(o)});
 $b('.rbtg').addEventListener('click',()=>{const o=[...sel][0];if(o)RBMASK.toggle(o)});$b('.rbrm').addEventListener('click',()=>{const o=[...sel][0];if(o&&RBMASK.remove(o))say('Mask removed: original image restored.')});window.rbBar=()=>{try{rbPos()}catch(_){}};
 window.RBUP={run:(blob,o,cb)=>{const wk=rbWorker(),id=++RB.n;return new Promise((ok,no)=>{RB.jobs.set(id,{ok,no,cb,files:{}});wk.postMessage({cmd:'upscale',id,blob,model:o.model,scale:o.scale,strength:o.strength,lock:o.lock!==false})})},cancel:()=>rbCancel(),busy:()=>RB.busy};
+window.RBLAMA={run:(rgba,mask,cb)=>{const wk=rbWorker(),id=++RB.n;return new Promise((ok,no)=>{RB.jobs.set(id,{ok,no,cb,files:{}});wk.postMessage({cmd:'lama',id,rgba,mask},[rgba.buffer,mask.buffer])})},
+  warm:cb=>{const wk=rbWorker(),id=++RB.n;return new Promise((ok,no)=>{RB.jobs.set(id,{ok,no,cb,files:{}});wk.postMessage({cmd:'lamawarm',id})})}};
 window.RBSAM={embed:(blob,cb)=>{const wk=rbWorker(),id=++RB.n;return new Promise((ok,no)=>{RB.jobs.set(id,{ok,no,cb,files:{}});wk.postMessage({cmd:'sam_embed',id,blob})})},point:(points,size)=>{const wk=rbWorker(),id=++RB.n;return new Promise((ok,no)=>{RB.jobs.set(id,{ok,no,files:{}});wk.postMessage({cmd:'sam_point',id,points,size:size==null?-1:size})})},busyJobs:()=>RB.jobs.size};window.rbOpen=rbStart;window.rbRun=rbRun;window.rbTarget=rbTarget;window.RBAI=RB;
 })();
 
@@ -13845,19 +13858,50 @@ function pdfOf(pages){const enc=new TextEncoder(),parts=[],offs=[];let len=0;con
     obj(I,()=>{put('<< /Type /XObject /Subtype /Image /Width '+p.iw+' /Height '+p.ih+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+p.jpg.length+' >>\nstream\n');put(p.jpg);put('\nendstream')})});
   const xref=len,n=3+N*3;let x='xref\n0 '+n+'\n0000000000 65535 f \n';for(let i=1;i<n;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';put(x+'trailer\n<< /Size '+n+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
   return new Blob(parts,{type:'application/pdf'})}
+/* build 311: vector PDF (Illustrator's Adobe PDF): every artboard a page of real paths, text converted to outlines so it prints in its exact font,
+   and only what PDF cannot hold (filters / effects, text whose font could not be read) flattened to a 300 ppi image in its place. jsPDF + svg2pdf.js (both MIT), loaded on first use. */
+const PDFL={j:'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',s:'https://cdn.jsdelivr.net/npm/svg2pdf.js@2.2.4/dist/svg2pdf.umd.min.js'};let pdfLP=null;
+const ldScript=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('the PDF writer could not be downloaded (check the internet connection)'));document.head.appendChild(s)});
+const pdfLibs=()=>pdfLP||(pdfLP=(window.jspdf?Promise.resolve():ldScript(PDFL.j)).then(()=>window.svg2pdf?0:ldScript(PDFL.s)).then(()=>{if(!window.jspdf||!window.svg2pdf)throw new Error('the PDF writer did not load')}).catch(e=>{pdfLP=null;throw e}));
+const needsFlat=o=>{const g=o.g;if(g.style.display==='none')return false;if(/\S/.test(g.style.filter||'')&&g.style.filter!=='none')return true;
+  return !!(g.matches('[filter],[style*="filter"]')||g.querySelector('[filter],[style*="filter"],foreignObject,text'))};
+async function vecPdf(idx){await pdfLibs();
+  const H0=hi,HS=hist.slice(),IS=typeof ISOH!=='undefined'?ISOH.slice():null,S0=new Set(sel),al=window.aiAlert;let flat=0;const out=[];
+  try{window.aiAlert=()=>{};
+    objs.forEach(o=>{delete o.g.dataset.lock;o.ll=false});
+    sel=new Set(objs.filter(o=>o.g.style.display!=='none'&&outlOK(o)));if(sel.size){try{await outlCreate()}catch(_){}}
+    /* the rest that PDF cannot draw exactly: rendered as images first, then put in place (so no image shows in another one's render) */
+    const fl=[];for(const o of objs){if(!needsFlat(o))continue;const b=wbox(o);if(!b||!(b.w>0||b.h>0))continue;const m=Math.max(24,(b.w+b.h)*.25),box={x:Math.floor(b.x-m),y:Math.floor(b.y-m),w:Math.ceil(b.w+2*m),h:Math.ceil(b.h+2*m)};
+      const r=await raster(svgFor([o],box),box.w,box.h,300/72,'image/png',null);const url=await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(r.blob)});fl.push({o,box,url})}
+    fl.forEach(({o,box,url})=>{const im=document.createElementNS('http://www.w3.org/2000/svg','image');im.setAttribute('x',box.x);im.setAttribute('y',box.y);im.setAttribute('width',box.w);im.setAttribute('height',box.h);im.setAttribute('href',url);im.setAttribute('preserveAspectRatio','none');
+      /* the image is the whole look of the object (its effects, opacity and clipping are in the pixels): it replaces the object's content in document space */
+      ['transform','filter','style','opacity','mask','clip-path'].forEach(a=>o.g.removeAttribute(a));o.g.replaceChildren(im);flat++});
+    /* placed images: PDF holds JPEG and PNG; anything else (WebP, GIF, BMP) goes in as PNG at its own pixel size */
+    for(const im of objs.flatMap(o=>[...o.g.querySelectorAll('image')])){const h=im.getAttribute('href')||im.getAttribute('xlink:href')||'';if(!/^data:image\/(?!png|jpe?g)/i.test(h))continue;
+      const I=await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=h});if(!I||!I.naturalWidth)continue;const c=document.createElement('canvas');c.width=I.naturalWidth;c.height=I.naturalHeight;c.getContext('2d').drawImage(I,0,0);im.setAttribute('href',c.toDataURL('image/png'));im.removeAttribute('xlink:href')}
+    for(const i of idx)out.push({A:AB(i),svg:svgFor(null,null,i)})}
+  finally{window.aiAlert=al;restore(HS[H0],[...S0]);hist.length=0;HS.forEach(h=>hist.push(h));hi=H0;if(IS){ISOH.length=0;IS.forEach(x=>ISOH.push(x))};sel=S0;draw()}
+  const {jsPDF}=window.jspdf,conv=window.svg2pdf.svg2pdf||window.svg2pdf;let doc=null;const host=document.createElement('div');host.style.cssText='position:fixed;left:-99999px;top:0;width:10px;height:10px;overflow:hidden';document.body.appendChild(host);
+  try{for(const {A,svg} of out){const w=A.w,h=A.h,or=w>h?'l':'p';if(!doc)doc=new jsPDF({unit:'pt',format:[w,h],orientation:or,compress:true});else doc.addPage([w,h],or);
+      host.innerHTML=svg.replace(/<\?xml[^>]*>/,'');const el=host.querySelector('svg');el.setAttribute('width',w);el.setAttribute('height',h);await conv(el,doc,{x:0,y:0,width:w,height:h})}}
+  finally{host.remove()}
+  const I=(window.DOCMETA&&window.DOCMETA.info)||{};doc.setProperties({title:I.title||base(),author:I.author||'',subject:I.desc||'',keywords:I.keys||'',creator:'Masar'});
+  return{blob:doc.output('blob'),flat}}
+window.MXvecPdf=vecPdf;
 const base=()=>((window.DOCNAME||'masar-artwork')+'').replace(/\.[a-z]+$/i,'').replace(/[\\/:*?"<>|]+/g,'_')||'masar-artwork';
 /* ---------- File ▸ Export ▸ Export As… ---------- */
 async function exportAs(o){const F=o.fmt,mime={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[F],scale=o.ppi/72,idx=o.range==='all'?ARTS.map((_,i)=>i):[ABI],nm=base();
+  if(F==='pdf'&&o.pdfm!=='image'){const r=await vecPdf(idx);fileDownload(r.blob,nm+'.pdf');msg('Exported '+nm+'.pdf ('+idx.length+' page'+(idx.length>1?'s':'')+', vector'+(r.flat?', '+r.flat+' effect'+(r.flat>1?'s':'')+' flattened at 300 ppi':'')+')');return}
   if(F==='pdf'){const pages=[];for(const i of idx){const A=AB(i),r=await raster(svgFor(null,null,i),A.w,A.h,scale,'image/jpeg','#ffffff',.92);pages.push({w:A.w,h:A.h,iw:r.c.width,ih:r.c.height,jpg:new Uint8Array(await r.blob.arrayBuffer())})}
     fileDownload(pdfOf(pages),nm+'.pdf');msg('Exported '+nm+'.pdf ('+pages.length+' page'+(pages.length>1?'s':'')+', '+o.ppi+' ppi)');return}
   for(const i of idx){const A=AB(i),suf=idx.length>1?'-'+(A.n||('Artboard '+(i+1))).replace(/\s+/g,'-'):'';
     if(F==='svg'){fileDownload(new Blob([svgFor(null,null,i)],{type:'image/svg+xml'}),nm+suf+'.svg');continue}
     const r=await raster(svgFor(null,null,i),A.w,A.h,scale,mime,o.bg==='white'?'#ffffff':null,o.q/100);fileDownload(r.blob,nm+suf+'.'+F)}
   msg('Exported '+idx.length+' artboard'+(idx.length>1?'s':'')+' as '+F.toUpperCase()+(F==='svg'?'':' at '+o.ppi+' ppi'))}
-const XK='masar.exportas.v1';let XO={fmt:'png',range:'cur',ppi:144,bg:'transparent',q:90};try{Object.assign(XO,JSON.parse(localStorage.getItem(XK)||'{}'))}catch(_){}
+const XK='masar.exportas.v1';let XO={fmt:'png',range:'cur',ppi:144,bg:'transparent',q:90,pdfm:'vector'};try{Object.assign(XO,JSON.parse(localStorage.getItem(XK)||'{}'))}catch(_){}
 function exportAsDlg(selOnly){const L=S();if(selOnly&&!L.length){msg('Export Selection: select the artwork first');return}
   const opt=(k,v,t)=>'<option value="'+v+'"'+(String(XO[k])===String(v)?' selected':'')+'>'+t+'</option>';
-  const body='<label>Format<select data-k="fmt">'+opt('fmt','png','PNG')+opt('fmt','jpg','JPEG')+opt('fmt','webp','WebP')+opt('fmt','svg','SVG')+(selOnly?'':opt('fmt','pdf','PDF (each artboard a page, high-resolution image)'))+'</select></label>'+
+  const body='<label>Format<select data-k="fmt">'+opt('fmt','png','PNG')+opt('fmt','jpg','JPEG')+opt('fmt','webp','WebP')+opt('fmt','svg','SVG')+(selOnly?'':opt('fmt','pdf','PDF (each artboard a page)'))+'</select></label>'+(selOnly?'':'<label>PDF<select data-k="pdfm">'+opt('pdfm','vector','Vector, text as outlines (print)')+opt('pdfm','image','Image of each page')+'</select></label>')+
     (selOnly?'':'<label>Artboards<select data-k="range">'+opt('range','cur','Current artboard')+opt('range','all','All artboards ('+ARTS.length+')')+'</select></label>')+
     '<label>Resolution<select data-k="ppi">'+opt('ppi',72,'Screen (72 ppi, 1x)')+opt('ppi',144,'2x (144 ppi)')+opt('ppi',150,'Medium (150 ppi)')+opt('ppi',216,'3x (216 ppi)')+opt('ppi',300,'High (300 ppi)')+'</select></label>'+
     '<label>Background<select data-k="bg">'+opt('bg','transparent','Transparent (PNG, WebP)')+opt('bg','white','White')+'</select></label><label>Quality (JPEG, WebP)<input type="number" data-k="q" min="10" max="100" value="'+XO.q+'"></label>';
@@ -14480,6 +14524,209 @@ window.fontEmbed=async function(svg){try{
       try{const d=await dataUrl(url.replace(/['"]/g,''),/woff2/.test(url)?'font/woff2':'font/woff');css+=bl.replace(/url\([^)]+\)/,'url('+d+')')}catch(_){}}}
   if(!css)return svg;return svg.replace(/(<svg[^>]*>)/,'$1<style>'+css.replace(/</g,'')+'</style>')}catch(_){return svg}};
 })();
+/* ======================= build 311: Image Adjustments (Photoshop's Image ▸ Adjustments) for placed photos: Brightness/Contrast, Levels, Curves, Hue/Saturation, Exposure, Vibrance,
+   Auto Tone / Auto Contrast / Auto Color. Live preview on a reduced copy (fast), then applied at the photo's full resolution (exact) in one undo step.
+   Object ▸ Image Adjustments, the Properties panel's Quick Actions for a photo, and the right-click menu ======================= */
+(()=>{
+const msg=t=>{if(typeof tb5Msg==='function')tb5Msg(t)};
+const S=()=>[...sel].filter(o=>objs.includes(o));
+/* placed photos (embedded data). A photo with a background-removal mask keeps its original hidden inside it and shows a generated result: it is left alone (Release the mask first) */
+const masked=o=>!!o.g.querySelector('image[data-rbo],[data-rbh]');
+const IMGS=()=>S().filter(o=>!masked(o)).flatMap(o=>[...o.g.querySelectorAll('image')]).filter(im=>/^data:image\//.test(im.getAttribute('href')||im.getAttribute('xlink:href')||''));
+const need=n=>{if(S().some(masked)&&!IMGS().length)msg(n+': this photo has a background-removal mask. Remove the mask first.');else msg(n+': select a photo first')};
+const hrefOf=im=>im.getAttribute('href')||im.getAttribute('xlink:href')||'';
+const clamp=v=>v<0?0:v>255?255:v;
+const load=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('the photo could not be read'));i.src=u});
+function pixels(img,max){const w0=img.naturalWidth,h0=img.naturalHeight,k=max?Math.min(1,max/Math.max(w0,h0)):1,w=Math.max(1,Math.round(w0*k)),h=Math.max(1,Math.round(h0*k));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);return{c,x,d:x.getImageData(0,0,w,h)}}
+/* ---------- the adjustments: each is (params) → function(ImageData data) ---------- */
+const lutOf=f=>{const L=new Uint8ClampedArray(256);for(let v=0;v<256;v++)L[v]=Math.round(clamp(f(v)));return L};
+function applyLuts(d,R,G,B){const a=d.data;for(let i=0;i<a.length;i+=4){a[i]=R[a[i]];a[i+1]=G[a[i+1]];a[i+2]=B[a[i+2]]}}
+function rgb2hsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s=0;if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h/=6}return[h,s,l]}
+function hue2(p,q,t){if(t<0)t+=1;if(t>1)t-=1;return t<1/6?p+(q-p)*6*t:t<.5?q:t<2/3?p+(q-p)*(2/3-t)*6:p}
+function hsl2rgb(h,s,l){if(!s){const v=l*255;return[v,v,v]}const q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;return[hue2(p,q,h+1/3)*255,hue2(p,q,h)*255,hue2(p,q,h-1/3)*255]}
+/* Curves: monotone cubic through the points (Fritsch–Carlson), so the curve never overshoots */
+function curveLut(P){P=[...P].sort((a,b)=>a[0]-b[0]);if(P.length<2)return lutOf(v=>v);const n=P.length,dx=[],m=[],t=[];
+  for(let i=0;i<n-1;i++){dx[i]=P[i+1][0]-P[i][0]||1e-6;m[i]=(P[i+1][1]-P[i][1])/dx[i]}
+  t[0]=m[0];t[n-1]=m[n-2];for(let i=1;i<n-1;i++)t[i]=m[i-1]*m[i]<=0?0:(m[i-1]+m[i])/2;
+  for(let i=0;i<n-1;i++){if(!m[i]){t[i]=t[i+1]=0;continue}const a=t[i]/m[i],b=t[i+1]/m[i],s=a*a+b*b;if(s>9){const k=3/Math.sqrt(s);t[i]=k*a*m[i];t[i+1]=k*b*m[i]}}
+  return lutOf(v=>{if(v<=P[0][0])return P[0][1];if(v>=P[n-1][0])return P[n-1][1];let i=0;while(v>P[i+1][0])i++;const h=dx[i],u=(v-P[i][0])/h,u2=u*u,u3=u2*u;
+    return(2*u3-3*u2+1)*P[i][1]+(u3-2*u2+u)*h*t[i]+(-2*u3+3*u2)*P[i+1][1]+(u3-u2)*h*t[i+1]})}
+const levelsF=(ib,g,iw,ob,ow)=>v=>{const x=Math.max(0,Math.min(1,(v-ib)/Math.max(1,iw-ib)));return ob+(ow-ob)*Math.pow(x,1/g)};
+function histo(d){const H=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)],a=d.data;
+  for(let i=0;i<a.length;i+=4){if(a[i+3]<8)continue;H[0][a[i]]++;H[1][a[i+1]]++;H[2][a[i+2]]++;H[3][(a[i]*77+a[i+1]*151+a[i+2]*28)>>8]++}return H}
+const clipAt=(h,f)=>{let n=0;for(let i=0;i<256;i++)n+=h[i];const c=n*f;let lo=0,s=0;while(lo<255&&(s+=h[lo])<=c)lo++;let hi=255;s=0;while(hi>0&&(s+=h[hi])<=c)hi--;return[lo,Math.max(lo+1,hi)]};
+const OPS={
+  bc:{n:'Brightness/Contrast',p:{b:0,c:0},ui:[['Brightness','b',-150,150],['Contrast','c',-50,100]],
+    f:null},
+  lv:{n:'Levels',p:{ch:'rgb',ib:0,g:1,iw:255,ob:0,ow:255},hist:1,ui:[['Channel','ch','sel',[['rgb','RGB'],['r','Red'],['g','Green'],['b','Blue']]],['Input black','ib',0,253],['Gamma','g',.1,9.99,.01],['Input white','iw',2,255],['Output black','ob',0,255],['Output white','ow',0,255]],
+    f:p=>{const L=lutOf(levelsF(p.ib,p.g,p.iw,p.ob,p.ow)),I=lutOf(v=>v);return d=>applyLuts(d,p.ch==='rgb'||p.ch==='r'?L:I,p.ch==='rgb'||p.ch==='g'?L:I,p.ch==='rgb'||p.ch==='b'?L:I)}},
+  cv:{n:'Curves',p:{ch:'rgb',pts:{rgb:[[0,0],[255,255]],r:[[0,0],[255,255]],g:[[0,0],[255,255]],b:[[0,0],[255,255]]}},curves:1,
+    f:p=>{const M=curveLut(p.pts.rgb),C=k=>{const c=curveLut(p.pts[k]);return lutOf(v=>M[c[v]])};const R=C('r'),G=C('g'),B=C('b');return d=>applyLuts(d,R,G,B)}},
+  ex:{n:'Exposure',p:{e:0,o:0,g:1},ui:[['Exposure (stops)','e',-5,5,.01],['Offset','o',-.5,.5,.001],['Gamma','g',.1,9.99,.01]],
+    /* in linear light, like a camera: +1 stop doubles the light */
+    f:p=>{const L=lutOf(v=>{const lin=Math.pow(v/255,2.2)*Math.pow(2,p.e)+p.o;return 255*Math.pow(Math.max(0,lin),1/2.2/p.g)});return d=>applyLuts(d,L,L,L)}},
+  hs:{n:'Hue/Saturation',p:{h:0,s:0,l:0,col:false},ui:[['Hue','h',-180,180],['Saturation','s',-100,100],['Lightness','l',-100,100],['Colorize','col','chk']],
+    f:null},
+  vb:{n:'Vibrance',p:{v:0,s:0},ui:[['Vibrance','v',-100,100],['Saturation','s',-100,100]],
+    /* vibrance raises the dull colours more than the strong ones (and skin tones less) */
+    f:p=>{const V=p.v/100,Sa=p.s/100;return d=>{const a=d.data;for(let i=0;i<a.length;i+=4){const r=a[i],g=a[i+1],b=a[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=(mx-mn)/255,y=r*.299+g*.587+b*.114;
+      const skin=r>g&&g>b?.5:1,k=1+Sa+V*(1-sat)*skin;a[i]=y+(r-y)*k;a[i+1]=y+(g-y)*k;a[i+2]=y+(b-y)*k}}}},
+  at:{n:'Auto Tone',auto:1,f:(p,H)=>{const [r0,r1]=clipAt(H[0],.001),[g0,g1]=clipAt(H[1],.001),[b0,b1]=clipAt(H[2],.001);const F=(a,b)=>lutOf(v=>(v-a)*255/(b-a));const R=F(r0,r1),G=F(g0,g1),B=F(b0,b1);return d=>applyLuts(d,R,G,B)}},
+  ac:{n:'Auto Contrast',auto:1,f:(p,H)=>{const [a,b]=clipAt(H[3],.001),L=lutOf(v=>(v-a)*255/(b-a));return d=>applyLuts(d,L,L,L)}},
+  ao:{n:'Auto Color',auto:1,f:(p,H)=>{/* each channel stretched, then the midtones made neutral grey */
+    const c=[0,1,2].map(k=>clipAt(H[k],.001)),mean=k=>{let s=0,n=0;for(let i=0;i<256;i++){const v=(i-c[k][0])*255/(c[k][1]-c[k][0]);s+=Math.max(0,Math.min(255,v))*H[k][i];n+=H[k][i]}return n?s/n:128};
+    const m=[0,1,2].map(mean),avg=(m[0]+m[1]+m[2])/3,L=[0,1,2].map(k=>{const gm=Math.log(avg/255)/Math.log(Math.max(1,m[k])/255)||1;return lutOf(v=>255*Math.pow(Math.max(0,Math.min(1,(v-c[k][0])/(c[k][1]-c[k][0]))),gm))});return d=>applyLuts(d,L[0],L[1],L[2])}}
+};
+/* Brightness: a midtone (gamma) curve, so black and white stay put. Contrast: an S-curve around middle grey that never clips (Photoshop's non-legacy mode); below 0 it flattens toward grey */
+OPS.bc.f=p=>{const g=Math.pow(2,-p.b/100),k=Math.pow(2,p.c/50),sg=Math.log2(k);const L=lutOf(v=>{const u=Math.pow(v/255,g)-.5;
+  return 255*(sg>1e-4?.5+.5*Math.tanh(sg*2*u)/Math.tanh(sg):.5+u*k)});return d=>applyLuts(d,L,L,L)};
+/* Hue/Saturation: greys stay grey when saturating (as in Photoshop) */
+OPS.hs.f=p=>{const dh=p.h/360,ds=p.s/100,dl=p.l/100;return d=>{const a=d.data;for(let i=0;i<a.length;i+=4){let r=a[i],g=a[i+1],b=a[i+2];
+  if(p.col){const y=(r*.299+g*.587+b*.114)/255;[r,g,b]=hsl2rgb(((p.h+360)%360)/360,Math.max(0,Math.min(1,.25+ds*.75)),y)}
+  else if(dh||ds){let [h,s,l]=rgb2hsl(r,g,b);h=(h+dh+1)%1;s=ds>=0?s+(1-s)*ds*Math.min(1,s*4):s*(1+ds);[r,g,b]=hsl2rgb(h,Math.max(0,Math.min(1,s)),l)}
+  if(dl>0){r+=(255-r)*dl;g+=(255-g)*dl;b+=(255-b)*dl}else if(dl<0){r*=1+dl;g*=1+dl;b*=1+dl}a[i]=r;a[i+1]=g;a[i+2]=b}}};
+/* ---------- run one adjustment over the selected photos ---------- */
+async function runOn(ims,k,p,max){const out=[];for(const im of ims){const src=im.__adj0||hrefOf(im),I=await load(src),P=pixels(I,max),H=histo(P.d);OPS[k].f(p,H)(P.d);P.x.putImageData(P.d,0,0);out.push({im,c:P.c,src})}return out}
+const mimeOf=u=>{const m=/^data:(image\/[a-z+.-]+)/i.exec(u);const t=m?m[1].toLowerCase():'image/png';return t==='image/jpeg'||t==='image/webp'?t:'image/png'};
+async function commitAdj(ims,k,p){const R=await runOn(ims,k,p,0);for(const r of R){const t=mimeOf(r.src);r.im.setAttribute('href',r.c.toDataURL(t,.95));r.im.removeAttribute('xlink:href');delete r.im.__adj0}
+  commit();draw();msg(OPS[k].n+' applied to '+R.length+' photo'+(R.length>1?'s':'')+' at full resolution')}
+async function quick(k){const ims=IMGS();if(!ims.length){need(OPS[k].n);return false}try{await commitAdj(ims,k,{})}catch(e){msg(OPS[k].n+' failed: '+e.message)}return true}
+/* ---------- the dialog (live preview on a copy up to 1400 px; Cancel puts the photo back exactly) ---------- */
+function dlg(k){const ims=IMGS();if(!ims.length){need(OPS[k].n);return}
+  const O=OPS[k];let p=JSON.parse(JSON.stringify(O.p));
+  const field=([t,key,a,b,st])=>a==='sel'?'<label>'+t+'<select data-k="'+key+'">'+b.map(([v,n])=>'<option value="'+v+'"'+(p[key]===v?' selected':'')+'>'+n+'</option>').join('')+'</select></label>':
+    a==='chk'?'<label class="chk"><input type="checkbox" data-k="'+key+'"'+(p[key]?' checked':'')+'> '+t+'</label>':
+    '<label>'+t+'<input type="range" data-k="'+key+'" min="'+a+'" max="'+b+'" step="'+(st||1)+'" value="'+p[key]+'"><input type="number" data-n="'+key+'" min="'+a+'" max="'+b+'" step="'+(st||1)+'" value="'+p[key]+'" style="width:64px"></label>';
+  const body=(O.hist||O.curves?'<canvas class="adjh" width="256" height="'+(O.curves?256:96)+'" style="width:256px;height:'+(O.curves?256:96)+'px;background:#1a1a1a;border:1px solid #444;display:block;margin:0 auto 8px;touch-action:none;cursor:crosshair"></canvas>':'')+
+    (O.curves?'<label>Channel<select data-k="ch"><option value="rgb">RGB</option><option value="r">Red</option><option value="g">Green</option><option value="b">Blue</option></select></label><div style="font-size:11px;opacity:.7">Click to add a point, drag to move it, drag it out of the box to remove it.</div>':'')+
+    (O.ui||[]).map(field).join('')+'<label><input type="checkbox" id="fxpv" checked> Preview</label>';
+  ims.forEach(im=>{im.__adj0=hrefOf(im)});let busy=false,again=false,H=null,urls=[];
+  const restoreAll=()=>{ims.forEach(im=>{if(im.__adj0){im.setAttribute('href',im.__adj0);delete im.__adj0}});urls.forEach(u=>URL.revokeObjectURL(u));urls=[]};
+  const M=dkModal(O.n,body,[{t:'Cancel',c:1,f:()=>{restoreAll()}},{t:'OK',p:1,f:()=>{const pr=JSON.parse(JSON.stringify(p));ims.forEach(im=>{const u=im.getAttribute('href');if(u&&u.startsWith('blob:'))urls.push(u)});
+      /* the photo goes back to its original first: the full-resolution result is made from it, never from the preview */
+      const keep=ims.map(im=>im.__adj0);ims.forEach((im,i)=>{im.setAttribute('href',keep[i]);im.__adj0=keep[i]});commitAdj(ims,k,pr).catch(e=>{restoreAll();msg(O.n+' failed: '+e.message)}).finally(()=>{urls.forEach(u=>URL.revokeObjectURL(u));urls=[]})}}]);
+  const box=M.box,pv=box.querySelector('#fxpv'),cv=box.querySelector('canvas.adjh');
+  const preview=async()=>{if(busy){again=true;return}busy=true;try{
+      if(!pv.checked){ims.forEach(im=>im.setAttribute('href',im.__adj0));return}
+      const R=await runOn(ims,k,p,1400);for(const r of R){const b=await new Promise(ok=>r.c.toBlob(ok,'image/png'));if(!b||!r.im.__adj0)continue;const u=URL.createObjectURL(b);urls.push(u);r.im.setAttribute('href',u)}}
+    catch(e){msg(O.n+': '+e.message)}finally{busy=false;if(again){again=false;preview()}}};
+  const drawCv=()=>{if(!cv)return;const x=cv.getContext('2d'),W=256,Hh=cv.height;x.clearRect(0,0,W,Hh);
+    if(H){const ch=p.ch==='r'?0:p.ch==='g'?1:p.ch==='b'?2:3,h=H[ch];let mx=1;for(let i=0;i<256;i++)mx=Math.max(mx,h[i]);x.fillStyle=['#e55','#5c5','#59f','#999'][ch];for(let i=0;i<256;i++){const v=Math.sqrt(h[i]/mx)*Hh;x.fillRect(i,Hh-v,1,v)}}
+    if(O.curves){x.strokeStyle='#444';x.lineWidth=1;for(let i=1;i<4;i++){x.beginPath();x.moveTo(i*64+.5,0);x.lineTo(i*64+.5,256);x.moveTo(0,i*64+.5);x.lineTo(256,i*64+.5);x.stroke()}
+      const L=curveLut(p.pts[p.ch]);x.strokeStyle=p.ch==='r'?'#f66':p.ch==='g'?'#6d6':p.ch==='b'?'#69f':'#eee';x.lineWidth=1.5;x.beginPath();for(let v=0;v<256;v++){const y=255-L[v];v?x.lineTo(v,y):x.moveTo(v,y)}x.stroke();
+      x.fillStyle='#fff';p.pts[p.ch].forEach(([a,b])=>{x.fillRect(a-3,255-b-3,6,6)})}
+    if(O.hist&&!O.curves){x.fillStyle='#fff';[p.ib,p.iw].forEach(v=>x.fillRect(v-1,Hh-6,2,6));const mid=p.ib+(p.iw-p.ib)*Math.pow(.5,p.g);x.fillStyle='#aaa';x.fillRect(mid-1,Hh-6,2,6)}};
+  if(cv){load(ims[0].__adj0).then(I=>{H=histo(pixels(I,600).d);drawCv()}).catch(()=>{});
+    if(O.curves){let drag=-1;const pt=e=>{const r=cv.getBoundingClientRect();return[Math.round((e.clientX-r.left)*256/r.width),Math.round(255-(e.clientY-r.top)*256/r.height)]};
+      cv.addEventListener('pointerdown',e=>{const [a,b]=pt(e),P=p.pts[p.ch];drag=P.findIndex(q=>Math.abs(q[0]-a)<8&&Math.abs(q[1]-b)<8);
+        if(drag<0){P.push([Math.max(0,Math.min(255,a)),Math.max(0,Math.min(255,b))]);P.sort((u,v)=>u[0]-v[0]);drag=P.findIndex(q=>q[0]===Math.max(0,Math.min(255,a)))}cv.setPointerCapture(e.pointerId);drawCv();preview()});
+      cv.addEventListener('pointermove',e=>{if(drag<0)return;const [a,b]=pt(e),P=p.pts[p.ch];const out=a<-12||a>268||b<-12||b>268;
+        if(out&&P.length>2&&drag>0&&drag<P.length-1){P.splice(drag,1);drag=-1}else{const lo=drag>0?P[drag-1][0]+1:0,hi=drag<P.length-1?P[drag+1][0]-1:255;P[drag]=[Math.max(lo,Math.min(hi,a)),Math.max(0,Math.min(255,b))]}drawCv();preview()});
+      cv.addEventListener('pointerup',()=>{drag=-1})}}
+  box.addEventListener('input',e=>{const t=e.target,key=t.dataset.k||t.dataset.n;if(!key||t===pv)return;
+    const v=t.type==='checkbox'?t.checked:t.tagName==='SELECT'?t.value:+t.value;if(t.type==='number'&&!isFinite(v))return;p[key]=v;
+    const tw=box.querySelector(t.dataset.k?'[data-n="'+key+'"]':'[data-k="'+key+'"]');if(tw&&tw!==t&&t.type!=='checkbox'&&t.tagName!=='SELECT')tw.value=v;
+    if(k==='lv'&&key==='ch'){}drawCv();if(!(O.curves&&key==='ch'))preview()});
+  pv.addEventListener('change',preview);preview()}
+window.imgAdj={OPS,dlg,quick,curveLut,run:(k,p)=>commitAdj(IMGS(),k,Object.assign(JSON.parse(JSON.stringify(OPS[k].p||{})),p||{}))};
+/* ---------- menus ---------- */
+const PH=()=>!!(window.MODE&&window.MODE.get&&window.MODE.get()==='photo'),K=x=>PH()?x:undefined;
+const items=()=>[{t:'Brightness/Contrast…',f:()=>dlg('bc'),en:()=>IMGS().length>0},{t:'Levels…',k:K('Ctrl+L'),f:()=>dlg('lv'),en:()=>IMGS().length>0},{t:'Curves…',k:K('Ctrl+M'),f:()=>dlg('cv'),en:()=>IMGS().length>0},{t:'Exposure…',f:()=>dlg('ex'),en:()=>IMGS().length>0},{sep:1},
+  {t:'Vibrance…',f:()=>dlg('vb'),en:()=>IMGS().length>0},{t:'Hue/Saturation…',k:K('Ctrl+U'),f:()=>dlg('hs'),en:()=>IMGS().length>0},{sep:1},
+  {t:'Auto Tone',k:K('Ctrl+Shift+L'),f:()=>quick('at'),en:()=>IMGS().length>0},{t:'Auto Contrast',k:K('Ctrl+Alt+Shift+L'),f:()=>quick('ac'),en:()=>IMGS().length>0},{t:'Auto Color',k:K('Ctrl+Shift+B'),f:()=>quick('ao'),en:()=>IMGS().length>0}];
+window.imgAdjItems=items;
+const M=window.MENUS,m=M&&M.find(x=>x[0]==='Object');if(m){const f=m[1];m[1]=()=>{const L=f();try{const i=L.findIndex(it=>it&&it.t==='Crop Image');const it={t:'Image Adjustments',sub:()=>window.imgAdjItems()};if(i>=0)L.splice(i,0,it);else L.push({sep:1},it)}catch(e){console.error(e)}return L}}
+/* Photoshop's shortcuts, in Masar Photo while a photo is selected (in Masar Vector the keys keep their Illustrator meaning) */
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.repeat)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(document.querySelector('.fxm'))return;
+  if(typeof ted_s!=='undefined'&&ted_s)return;if(!PH()||!IMGS().length)return;const c=e.code,s=e.shiftKey,a=e.altKey;let act=null;
+  if(c==='KeyL'&&!s&&!a)act=()=>dlg('lv');else if(c==='KeyM'&&!s&&!a)act=()=>dlg('cv');else if(c==='KeyU'&&!s&&!a)act=()=>dlg('hs');
+  else if(c==='KeyL'&&s&&!a)act=()=>quick('at');else if(c==='KeyL'&&s&&a)act=()=>quick('ac');else if(c==='KeyB'&&s&&!a)act=()=>quick('ao');
+  if(act){e.preventDefault();e.stopImmediatePropagation();act()}},true);
+})();
+
+/* ======================= build 312: Remove Tool (Photoshop's Remove tool): paint over what should go, it is filled by AI (LaMa, Apache-2.0, runs on this computer).
+   Only the painted pixels change (the rest of the photo is untouched, byte for byte in its colours), the work is done on a crop around the stroke at the model's
+   512 px size, and each stroke is one undo step. From the photo's bar (Remove…) or Object ▸ Image Adjustments ▸ Remove Tool ======================= */
+(()=>{
+const msg=t=>{if(typeof tb5Msg==='function')tb5Msg(t)};
+const hrefOf=im=>im.getAttribute('href')||im.getAttribute('xlink:href')||'';
+const masked=o=>!!o.g.querySelector('image[data-rbo],[data-rbh]');
+const target=()=>{const L=[...sel].filter(o=>objs.includes(o));if(L.length!==1||masked(L[0]))return null;const ims=L[0].g.querySelectorAll('image');if(ims.length!==1||!/^data:image\//.test(hrefOf(ims[0])))return null;return{o:L[0],im:ims[0]}};
+const load=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('the photo could not be read'));i.src=u});
+const mimeOf=u=>{const m=/^data:(image\/[a-z+.-]+)/i.exec(u);const t=m?m[1].toLowerCase():'image/png';return t==='image/jpeg'||t==='image/webp'?t:'image/png'};
+const lamaRun=(rgba,mask,cb)=>{if(!window.RBLAMA)return Promise.reject(new Error('the AI engine is not available'));return RBLAMA.run(rgba,mask,cb)};
+/* the fill itself: photo + mask (canvas, same pixel size, painted = opaque) → new photo canvas */
+async function removeArea(img,mcv,prog){const W=img.naturalWidth,H=img.naturalHeight,mx=mcv.getContext('2d',{willReadFrequently:true}),md=mx.getImageData(0,0,W,H).data;
+  let x0=W,y0=H,x1=-1,y1=-1;for(let y=0;y<H;y++){const r=y*W;for(let x=0;x<W;x++)if(md[(r+x)*4+3]>0){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+  if(x1<0)return null;
+  /* a square crop around the stroke with context on every side (the model needs to see the surroundings), at least 512 px where the photo allows */
+  const bw=x1-x0+1,bh=y1-y0+1,side=Math.max(Math.min(512,Math.max(W,H)),Math.round(Math.max(bw,bh)*1.9)+32),cw=Math.min(W,side),ch=Math.min(H,side);
+  const cx=Math.round((x0+x1)/2),cy=Math.round((y0+y1)/2),sx=Math.max(0,Math.min(W-cw,cx-(cw>>1))),sy=Math.max(0,Math.min(H-ch,cy-(ch>>1)));
+  const S=512,ic=new OffscreenCanvas(S,S),ix=ic.getContext('2d',{willReadFrequently:true});ix.imageSmoothingQuality='high';ix.drawImage(img,sx,sy,cw,ch,0,0,S,S);
+  const mc=new OffscreenCanvas(S,S),mxx=mc.getContext('2d',{willReadFrequently:true});mxx.drawImage(mcv,sx,sy,cw,ch,0,0,S,S);
+  const ma=mxx.getImageData(0,0,S,S).data,mask=new Uint8Array(S*S);for(let i=0;i<S*S;i++)mask[i]=ma[i*4+3]>8?1:0;
+  /* grow the hole by 2 model pixels: the object's soft edge must be inside it, or a halo is left */
+  const g=new Uint8Array(mask);for(let y=0;y<S;y++)for(let x=0;x<S;x++){if(!mask[y*S+x])continue;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<S&&Y<S)g[Y*S+X]=1}}
+  const rgba=new Uint8ClampedArray(ix.getImageData(0,0,S,S).data);
+  const r=await lamaRun(rgba,g,prog);
+  const oc=new OffscreenCanvas(S,S);oc.getContext('2d').putImageData(new ImageData(r.rgba,S,S),0,0);
+  /* back to the photo: the filled crop at the crop's own size, blended in only through the (slightly feathered, grown) painted area */
+  const full=document.createElement('canvas');full.width=W;full.height=H;const fx=full.getContext('2d');fx.drawImage(img,0,0);
+  const fill=new OffscreenCanvas(cw,ch),fl=fill.getContext('2d');fl.imageSmoothingQuality='high';fl.drawImage(oc,0,0,cw,ch);
+  const k=cw/S,grow=Math.max(1,Math.round(2*k)),feather=Math.max(1,Math.round(1.2*k));
+  const am=new OffscreenCanvas(cw,ch),ax=am.getContext('2d');ax.filter='blur('+feather+'px)';
+  for(const [dx,dy] of [[0,0],[grow,0],[-grow,0],[0,grow],[0,-grow],[grow,grow],[-grow,-grow],[grow,-grow],[-grow,grow]])ax.drawImage(mcv,sx,sy,cw,ch,dx,dy,cw,ch);
+  ax.filter='none';fl.globalCompositeOperation='destination-in';fl.drawImage(am,0,0);fx.drawImage(fill,sx,sy);
+  return full}
+/* ---------- the tool: an overlay over the canvas while it is on ---------- */
+let RM=null;
+function start(){const t=target();if(!t){msg('Remove Tool: select one placed photo (a photo with a background-removal mask: remove the mask first)');return false}if(RM)stop();
+  const ov=document.createElement('canvas'),bar=document.createElement('div'),cur=document.createElement('div');ov.id='rmov';bar.id='rmbar';cur.id='rmcur';
+  const R=cv.getBoundingClientRect();ov.width=Math.round(R.width*devicePixelRatio);ov.height=Math.round(R.height*devicePixelRatio);Object.assign(ov.style,{position:'fixed',left:R.left+'px',top:R.top+'px',width:R.width+'px',height:R.height+'px',zIndex:35,cursor:'none',touchAction:'none'});
+  let size=+(localStorage.getItem('masar.rmsize')||40);
+  bar.innerHTML='<b>Remove Tool</b><span>paint over what to remove</span><label>Size <input type="range" min="4" max="400" value="'+size+'"></label><span class="rmst"></span><button type="button" class="rmdone">Done</button>';
+  Object.assign(cur.style,{position:'fixed',zIndex:36,pointerEvents:'none',border:'1px solid #fff',boxShadow:'0 0 0 1px #000',borderRadius:'50%',display:'none'});
+  document.body.append(ov,bar,cur);const x=ov.getContext('2d');x.scale(devicePixelRatio,devicePixelRatio);
+  const st=bar.querySelector('.rmst'),rng=bar.querySelector('input');rng.oninput=()=>{size=+rng.value;try{localStorage.setItem('masar.rmsize',size)}catch(_){}};
+  bar.querySelector('.rmdone').onclick=()=>stop();
+  RM={t,ov,bar,cur,busy:false,pts:[]};
+  const curPos=e=>{cur.style.display='block';cur.style.width=cur.style.height=size+'px';cur.style.left=(e.clientX-size/2)+'px';cur.style.top=(e.clientY-size/2)+'px'};
+  ov.addEventListener('pointermove',e=>{curPos(e);if(!RM||!RM.down)return;RM.pts.push([e.clientX,e.clientY]);const p=RM.pts,n=p.length;x.lineTo(e.clientX-R.left,e.clientY-R.top);x.stroke()});
+  ov.addEventListener('pointerleave',()=>{cur.style.display='none'});
+  ov.addEventListener('pointerdown',e=>{if(RM.busy||e.button!==0)return;ov.setPointerCapture(e.pointerId);RM.down=true;RM.pts=[[e.clientX,e.clientY]];RM.size=size;
+    x.strokeStyle='rgba(255,40,90,.5)';x.lineWidth=size;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(e.clientX-R.left,e.clientY-R.top);x.lineTo(e.clientX-R.left+.01,e.clientY-R.top);x.stroke()});
+  ov.addEventListener('pointerup',async e=>{if(!RM||!RM.down)return;RM.down=false;await stroke(RM.pts,RM.size,st);if(RM)x.clearRect(0,0,ov.width,ov.height)});
+  ov.addEventListener('wheel',e=>{e.preventDefault();size=Math.max(4,Math.min(400,Math.round(size*(e.deltaY<0?1.1:1/1.1))));rng.value=size;curPos(e)},{passive:false});
+  RM.kd=e=>{if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();e.stopPropagation();stop()}else if(e.key===']'||e.key==='['){e.preventDefault();e.stopPropagation();size=Math.max(4,Math.min(400,Math.round(size*(e.key===']'?1.2:1/1.2))));rng.value=size}};
+  addEventListener('keydown',RM.kd,true);msg('Remove Tool: paint over what to remove ([ ] brush size, Esc when done)');
+  /* the model is fetched (first time) and loaded while the user paints, so the stroke only runs it */
+  if(window.RBLAMA&&!RM.warm){RM.warm=1;RBLAMA.warm(p=>{if(RM&&!RM.busy&&p.phase==='download')st.textContent='Preparing the Remove model '+p.mb.toFixed(0)+(p.tot?' / '+p.tot.toFixed(0):'')+' MB (first time only)'}).then(()=>{if(RM&&!RM.busy)st.textContent='Ready'}).catch(()=>{if(RM&&!RM.busy)st.textContent=''})}
+  return true}
+function stop(){if(!RM)return;removeEventListener('keydown',RM.kd,true);RM.ov.remove();RM.bar.remove();RM.cur.remove();RM=null;draw()}
+/* one stroke: screen points → photo pixels (through the photo's full transform on screen) → mask → fill */
+async function stroke(pts,size,st){const {o,im}=RM.t;if(!objs.includes(o)){stop();return}RM.busy=true;
+  try{const src=hrefOf(im),img=await load(src),W=img.naturalWidth,H=img.naturalHeight,M=im.getScreenCTM();if(!M)throw new Error('the photo is not on screen');
+    const I=M.inverse(),ax=+im.getAttribute('x')||0,ay=+im.getAttribute('y')||0,aw=+im.getAttribute('width')||W,ah=+im.getAttribute('height')||H;
+    const toPx=([cx,cy])=>{const u=I.a*cx+I.c*cy+I.e,v=I.b*cx+I.d*cy+I.f;return[(u-ax)/aw*W,(v-ay)/ah*H]};
+    const scr=Math.hypot(M.a,M.b)*aw/W,rad=size/2/scr;
+    const mc=document.createElement('canvas');mc.width=W;mc.height=H;const m=mc.getContext('2d');m.strokeStyle=m.fillStyle='#000';m.lineWidth=rad*2;m.lineCap=m.lineJoin='round';
+    m.beginPath();pts.map(toPx).forEach(([a,b],i)=>i?m.lineTo(a,b):m.moveTo(a,b));if(pts.length===1){const [a,b]=toPx(pts[0]);m.arc(a,b,rad,0,7);m.fill()}else m.stroke();
+    const prog=p=>{if(p.phase==='download')st.textContent='Downloading the Remove model '+p.mb.toFixed(0)+(p.tot?' / '+p.tot.toFixed(0):'')+' MB (first time only)';else if(p.phase==='infer')st.textContent='Removing… ('+p.dev+')'};
+    st.textContent='Removing…';const t0=performance.now(),full=await removeArea(img,mc,prog);if(!full){st.textContent='';return}
+    if(!objs.includes(o)||hrefOf(im)!==src)throw new Error('the photo changed while removing');
+    im.setAttribute('href',full.toDataURL(mimeOf(src),.95));im.removeAttribute('xlink:href');commit();draw();
+    st.textContent='Removed in '+((performance.now()-t0)/1000).toFixed(1)+' s · Ctrl+Z to undo'}
+  catch(e){st.textContent='';msg('Remove Tool: '+(e.message||e))}finally{if(RM)RM.busy=false}}
+window.RMTOOL={start,stop,removeArea,on:()=>!!RM};
+/* the photo's bar gets a Remove button; the Object menu an entry */
+const BAR=document.getElementById('rbctx');if(BAR){const b=document.createElement('button');b.type='button';b.className='rbrmv';b.textContent='Remove…';b.title='Remove Tool: paint over what to remove, AI fills it';b.onclick=()=>start();
+  const up=BAR.querySelector('.rbup');BAR.insertBefore(b,up||null);
+  const _d=draw;draw=function(){const r=_d.apply(this,arguments);try{b.style.display=target()?'':'none'}catch(_){}return r}}
+if(window.imgAdjItems){const f=window.imgAdjItems;window.imgAdjItems=()=>{const L=f();L.unshift({t:'Remove Tool…',f:()=>start(),en:()=>!!target()},{sep:1});return L}}
+{const s=document.createElement('style');s.textContent='#rmbar{position:fixed;z-index:37;left:50%;top:64px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--panel,#2b2b2b);color:var(--fg,#ddd);border:1px solid var(--line,#444);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.4);font:12px "Segoe UI",Cairo,sans-serif}#rmbar span{opacity:.75}#rmbar .rmst{opacity:1;color:var(--acc,#4ea1ff)}#rmbar button{padding:3px 10px}';document.head.appendChild(s)}
+})();
+
 /*TOOLS-END*/
 })();
 </script>

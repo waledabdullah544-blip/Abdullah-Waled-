@@ -1136,3 +1136,30 @@ The owner's photos came from an old demo file (gold selection points), so every 
   - دلوقتي قبل التصدير بيتحط جوه الـ SVG الخط نفسه كـ data URL: خطوط Google المستخدمة (الحروف المستخدمة بس) والخطوط اللي المستخدم رفعها.
   - اتأكدت بمقارنة صورة الشاشة بصورة التصدير: نفس الخط (Cairo). (`tests/fontembed.js`)
 - **تصحيح:** قلت قبل كده إن مافيش تصدير PDF، وده غلط. فيه تصدير PDF متعدد الصفحات (كل Artboard صفحة)، بس الصفحات صور مش vector. الخطوة الجاية: PDF vector بنص دقيق.
+
+## build 311
+
+- **PDF vector (زي Adobe PDF في Illustrator):** File ▸ Export ▸ Export As… ▸ PDF بقى الافتراضي فيه "Vector":
+  - كل Artboard بقت صفحة بمقاسها بالظبط، والأشكال بقت paths حقيقية (تتكبّر من غير ما تبوظ في الطباعة).
+  - النص بيتحوّل لـ outlines وقت التصدير بس، فبيطلع بخطّه بالظبط ومش محتاج الخط يكون متسطّب عند المطبعة. المستند نفسه والـ undo مش بيتغيّروا.
+  - الحاجات اللي PDF ميعرفش يرسمها (Blur / Drop Shadow وأي effect) بتتحوّل لصورة 300 ppi في مكانها بالظبط، هي بس.
+  - الصور الـ JPEG بتدخل زي ما هي من غير ما تتضغط تاني، و WebP/GIF/BMP بتتحوّل لـ PNG.
+  - المكتبات: jsPDF + svg2pdf.js (الاتنين MIT)، وبتتحمّل أول مرة تصدّر بس.
+  - خيار "Image of each page" القديم لسه موجود. (`tests/pdfvec.js`)
+- **Image Adjustments (زي Image ▸ Adjustments في Photoshop):** في Object ▸ Image Adjustments للصور:
+  - Brightness/Contrast، Levels (مع histogram)، Curves (محرر نقط، RGB/R/G/B)، Exposure، Vibrance، Hue/Saturation (و Colorize)، Auto Tone، Auto Contrast، Auto Color.
+  - المعاينة live على نسخة مصغّرة (سريعة)، و OK بيطبّق على الصورة الأصلية بدقتها الكاملة في خطوة undo واحدة. Cancel بيرجّع الصورة زي ما كانت بالظبط.
+  - اختصارات Photoshop (Ctrl+L / M / U / Shift+Ctrl+L / Alt+Shift+Ctrl+L / Shift+Ctrl+B) شغالة في Masar Photo بس، عشان في Masar Vector تفضل اختصارات Illustrator زي ما هي.
+  - الصورة اللي عليها mask إزالة خلفية مش بتتعدّل، وبتظهر رسالة. (`tests/imgadj.js`)
+- **Remove Tool (زي Remove Tool في Photoshop):** زرار "Remove…" في شريط الصورة، أو Object ▸ Image Adjustments ▸ Remove Tool:
+  - تلوّن بالفرشاة على الحاجة اللي عايز تشيلها، والـ AI بيملا مكانها. الموديل LaMa (Apache-2.0) شغال على جهاز المستخدم، ومن غير سيرفر ولا GPU مدفوع.
+  - الشغل بيتعمل على قصّة حوالين الضربة بمقاس الموديل (512)، والنتيجة بتدخل الصورة الأصلية من مكان الضربة بس.
+  - اتأكدت إن مفيش ولا pixel اتغيّر بره المنطقة اللي اتلوّنت. وكل ضربة بخطوة undo واحدة، وحجم الفرشاة بالـ [ ] أو بعجلة الماوس.
+  - اتجرّب على صورة حقيقية (معلقة جنب فنجان): المعلقة اتشالت والطبق اتكمّل طبيعي.
+  - اتقارن بـ PatchMatch (كود من غير موديل) وبـ MI-GAN، و LaMa كان الأدق بفرق واضح.
+  - **السرعة بصراحة:**
+    - أول مرة بيتحمّل الموديل (حوالي 200MB) وبيفضل متخزّن في المتصفح، والتحميل بيبدأ أول ما تفتح الأداة.
+    - على WebGPU (Chrome على أغلب الأجهزة) الضربة بتاخد حوالي ثانية.
+    - من غير WebGPU على thread واحد: حوالي 20 ثانية على جهاز الاختبار البطيء ده.
+    - الـ headers بتوع COOP/COEP (ببلاش) بيخلّوها تشتغل على كل الـ cores.
+  - (`tests/rmtool.js` بموديل وهمي للتأكد من الدقة، و `tests/tools/rmlama_tool.js` بالموديل الحقيقي)

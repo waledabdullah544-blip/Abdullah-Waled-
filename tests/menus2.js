@@ -7,11 +7,11 @@ const wait=async(f,ms=8000)=>{const t=Date.now();while(Date.now()-t<ms){if(await
 /* ---- Export As ---- */
 const ex=await pg.evaluate(async()=>{add('<rect x="20" y="20" width="200" height="120" fill="#e03131"/>');__dl=[];await MX.exportAs({fmt:'png',range:'cur',ppi:144,bg:'transparent',q:90});const b=await createImageBitmap(__dl[0].b);
   __dl=[];await MX.exportAs({fmt:'jpg',range:'cur',ppi:72,bg:'white',q:80});const j=__dl[0];
-  __dl=[];await MX.exportAs({fmt:'pdf',range:'cur',ppi:150,bg:'white',q:90});const p=new Uint8Array(await __dl[0].b.arrayBuffer()),txt=new TextDecoder('latin1').decode(p);
+  __dl=[];await MX.exportAs({fmt:'pdf',pdfm:'image',range:'cur',ppi:150,bg:'white',q:90});const p=new Uint8Array(await __dl[0].b.arrayBuffer()),txt=new TextDecoder('latin1').decode(p);
   const xo=+txt.match(/startxref\n(\d+)/)[1],xr=txt.slice(xo).split('\n'),offs=xr.slice(3,3+5).map(l=>+l.slice(0,10)),objOk=offs.every((o,i)=>txt.slice(o).startsWith((i+1)+' 0 obj'));
   return{png:[b.width,b.height],pngName:'',jpg:j.b.type,pdf:{head:txt.startsWith('%PDF-1.4'),box:/\/MediaBox \[0 0 400 250\]/.test(txt),eof:/%%EOF$/.test(txt),objOk,jpeg:txt.includes('/DCTDecode')}}});
 ok('Export As PNG 2x: exactly twice the artboard (400 x 250 -> 800 x 500), not stretched',ex.png[0]===800&&ex.png[1]===500,ex);
-ok('Export As JPEG gives a JPEG',ex.jpg==='image/jpeg',ex);ok('Export As PDF: a valid PDF, page = artboard, image inside, every object where the index says',ex.pdf.head&&ex.pdf.box&&ex.pdf.eof&&ex.pdf.objOk&&ex.pdf.jpeg,ex.pdf);
+ok('Export As JPEG gives a JPEG',ex.jpg==='image/jpeg',ex);ok('Export As PDF (image of each page): a valid PDF, page = artboard, image inside, every object where the index says',ex.pdf.head&&ex.pdf.box&&ex.pdf.eof&&ex.pdf.objOk&&ex.pdf.jpeg,ex.pdf);
 const es=await pg.evaluate(async()=>{const o=add('<ellipse cx="300" cy="150" rx="40" ry="30" fill="#1971c2"/>');sel=new Set([o]);__dl=[];await MX.exportSel([o],{fmt:'png',ppi:144,bg:'transparent',q:90});const b=await createImageBitmap(__dl[0].b);return[b.width,b.height,__dl[0].n]});
 ok('Export Selection: only the selection, at its own size (80 x 60 at 2x -> 160 x 120)',es[0]===160&&es[1]===120&&/selection/.test(es[2]),es);
 /* ---- File Info ---- */
