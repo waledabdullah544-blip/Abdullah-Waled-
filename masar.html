@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 309</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 310</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -9510,8 +9510,8 @@ fileNew=function(){if(ted_s)finishText();if(typeof ISO!=='undefined'&&ISO)isoExi
 fileExportSVG=function(){_svg()};
 fileExportPNG=function(){const DM=window.DOCMETA||{},O={res:String(DM.res||72),bg:DM.bg==='white'?'white':'transparent'};
   toolDlg('PNG Options',[{type:'sel',k:'res',label:'Resolution',opts:[['72','Screen (72 ppi)'],['150','Medium (150 ppi)'],['300','High (300 ppi)']]},{type:'sel',k:'bg',label:'Background Color',opts:[['transparent','Transparent'],['white','White'],['black','Black']]}],O,v=>{
-    const k=(+v.res||72)/72,W=Math.round(ABW*k),Hh=Math.round(ABH*k),s=fileSVGString(),img=new Image(),u=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));
-    img.onload=()=>{const c=document.createElement('canvas');c.width=W;c.height=Hh;const x=c.getContext('2d');if(v.bg!=='transparent'){x.fillStyle=v.bg==='white'?'#fff':'#000';x.fillRect(0,0,W,Hh)}x.drawImage(img,0,0,W,Hh);URL.revokeObjectURL(u);c.toBlob(b=>{if(b){fileDownload(b,'masar-artwork.png');tb5Msg('Exported '+clean(window.DOCNAME)+'.png ('+W+' x '+Hh+')')}})};img.src=u})};
+    const k=(+v.res||72)/72,W=Math.round(ABW*k),Hh=Math.round(ABH*k);(window.fontEmbed?fontEmbed(fileSVGString()):Promise.resolve(fileSVGString())).then(s=>{const img=new Image(),u=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));
+    img.onload=()=>{const c=document.createElement('canvas');c.width=W;c.height=Hh;const x=c.getContext('2d');if(v.bg!=='transparent'){x.fillStyle=v.bg==='white'?'#fff':'#000';x.fillRect(0,0,W,Hh)}x.drawImage(img,0,0,W,Hh);URL.revokeObjectURL(u);c.toBlob(b=>{if(b){fileDownload(b,'masar-artwork.png');tb5Msg('Exported '+clean(window.DOCNAME)+'.png ('+W+' x '+Hh+')')}})};img.src=u})})};
 /* shortcuts: Save As, Save a Copy (capture: ahead of the plain Ctrl+S handler) */
 addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;if(!(e.ctrlKey||e.metaKey)||e.code!=='KeyS')return;
   if(e.shiftKey&&!e.altKey){e.preventDefault();e.stopImmediatePropagation();window.fileSaveAs()}else if(e.altKey&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();window.fileSaveCopy()}},true);
@@ -13832,9 +13832,9 @@ const AB=i=>ARTS[i==null?ABI:i]||ARTS[ABI];
 function svgFor(L,box,ai){/* the artwork of L (or everything) inside box, as an SVG string */
   const hide=L?objs.filter(o=>!L.includes(o)&&o.g.style.display!=='none'):[];hide.forEach(o=>{o.g.style.display='none'});let s;try{s=fileSVGString(ai)}finally{hide.forEach(o=>{o.g.style.display=''})}
   if(box)s=s.replace(/<svg ([^>]*?)width="[^"]*" height="[^"]*" viewBox="[^"]*"/,(m,a)=>'<svg '+a+'width="'+box.w+'" height="'+box.h+'" viewBox="'+box.x+' '+box.y+' '+box.w+' '+box.h+'"');return s}
-function raster(svg,w,h,scale,type,bg,q){return new Promise((ok,no)=>{const img=new Image(),u=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+function raster(svg0,w,h,scale,type,bg,q){return(window.fontEmbed?fontEmbed(svg0):Promise.resolve(svg0)).then(svg=>new Promise((ok,no)=>{const img=new Image(),u=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
   img.onload=()=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const x=c.getContext('2d');if(bg||type!=='image/png'&&type!=='image/webp'){x.fillStyle=bg||'#ffffff';x.fillRect(0,0,c.width,c.height)}
-    x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok({blob:b,c}):no(new Error('export failed')),type,q)};img.onerror=()=>{URL.revokeObjectURL(u);no(new Error('the artwork could not be drawn'))};img.src=u})}
+    x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok({blob:b,c}):no(new Error('export failed')),type,q)};img.onerror=()=>{URL.revokeObjectURL(u);no(new Error('the artwork could not be drawn'))};img.src=u}))}
 /* a small PDF writer: one page per artboard, the page is the artboard in points, the artwork placed as a high-resolution JPEG (no library, no cost) */
 function pdfOf(pages){const enc=new TextEncoder(),parts=[],offs=[];let len=0;const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};const obj=(n,body)=>{offs[n]=len;put(n+' 0 obj\n');body();put('\nendobj\n')};
   put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');const N=pages.length,kids=[];for(let i=0;i<N;i++)kids.push((3+i*3)+' 0 R');
@@ -14458,6 +14458,28 @@ const st2=document.createElement('style');st2.textContent='#mbmode{display:flex;
 window.MODE={get:()=>MODE,set:switchMode,docs:DOCS};
 try{const m=localStorage.getItem('masar.mode');if(m==='photo')setTimeout(()=>switchMode('photo'),0)}catch(_){}
 sync()})();
+/* ======================= build 310: exports draw text in the real fonts. An SVG drawn as an image (PNG / JPG / PDF export, rasterize, print) cannot see the page's web fonts,
+   so text came out in a fallback font. The fonts the artwork uses are embedded in the SVG first (Google Fonts faces for just the characters used, uploaded fonts as they are);
+   fonts installed on the computer need nothing ======================= */
+(()=>{const CSS=new Map(),DATA=new Map();
+const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const inRange=(ranges,cps)=>{if(!ranges)return true;const R=ranges.split(',').map(r=>{r=r.trim().replace(/^U\+/i,'');if(r.includes('?')){return[parseInt(r.replace(/\?/g,'0'),16),parseInt(r.replace(/\?/g,'F'),16)]}const [a,b]=r.split('-');return[parseInt(a,16),parseInt(b||a,16)]});for(const c of cps)for(const[a,b]of R)if(c>=a&&c<=b)return true;return false};
+async function dataUrl(url,type){if(DATA.has(url))return DATA.get(url);const p=(async()=>{const r=await fetch(url);if(!r.ok)throw new Error('font '+r.status);const b=await r.arrayBuffer();return'data:'+type+';base64,'+b64(b)})();DATA.set(url,p);p.catch(()=>DATA.delete(url));return p}
+async function googleCss(fam,weights){const key=fam+'|'+weights.join(';');if(CSS.has(key))return CSS.get(key);const p=(async()=>{const tryU=async u=>{try{const r=await fetch(u);return r.ok?await r.text():''}catch(_){return''}};
+    let t=await tryU('https://fonts.googleapis.com/css2?family='+encodeURIComponent(fam).replace(/%20/g,'+')+':wght@'+weights.join(';')+'&display=swap');if(!t)t=await tryU('https://fonts.googleapis.com/css2?family='+encodeURIComponent(fam).replace(/%20/g,'+')+'&display=swap');return t})();CSS.set(key,p);return p}
+window.fontEmbed=async function(svg){try{
+  const fams=new Set(),ws=new Set([400]);svg.replace(/font-family\s*[=:]\s*"([^"]*)"|font-family\s*[=:]\s*'([^']*)'|font-family:\s*([^;"]+)/g,(m,a,b,c)=>{(a||b||c||'').split(',').forEach(f=>{f=f.trim().replace(/^['"]|['"]$/g,'').replace(/&quot;|&#39;/g,'').trim();if(f&&!/^(serif|sans-serif|monospace|cursive|fantasy|system-ui|inherit)$/i.test(f))fams.add(f)})});
+  svg.replace(/font-weight\s*[=:]\s*"?(\d{3}|bold)/g,(m,w)=>{ws.add(w==='bold'?700:+w)});if(!fams.size)return svg;
+  const txt=(svg.match(/>([^<]+)</g)||[]).join('').replace(/&[a-z#0-9]+;/gi,' '),cps=new Set();for(const ch of txt)cps.add(ch.codePointAt(0));
+  let css='';const W=[...ws].sort((a,b)=>a-b);
+  for(const fam of fams){
+    if(typeof OUTL_UP!=='undefined'&&OUTL_UP.has(fam)){const buf=OUTL_UP.get(fam);css+="@font-face{font-family:'"+fam+"';src:url(data:font/ttf;base64,"+b64(buf.buffer||buf)+")}";continue}
+    if(!document.fonts||![...document.fonts].some(f=>f.family.replace(/['"]/g,'')===fam&&f.status==='loaded'))continue;/* not a web font of this page: installed fonts work as they are */
+    const t=await googleCss(fam,W);if(!t)continue;const blocks=t.match(/@font-face\s*{[^}]*}/g)||[];
+    for(const bl of blocks){const ur=(bl.match(/unicode-range:\s*([^;]+);/)||[])[1];if(!inRange(ur,cps))continue;const url=(bl.match(/url\(([^)]+)\)/)||[])[1];if(!url)continue;
+      try{const d=await dataUrl(url.replace(/['"]/g,''),/woff2/.test(url)?'font/woff2':'font/woff');css+=bl.replace(/url\([^)]+\)/,'url('+d+')')}catch(_){}}}
+  if(!css)return svg;return svg.replace(/(<svg[^>]*>)/,'$1<style>'+css.replace(/</g,'')+'</style>')}catch(_){return svg}};
+})();
 /*TOOLS-END*/
 })();
 </script>
