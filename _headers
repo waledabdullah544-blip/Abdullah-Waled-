@@ -1,7 +1,11 @@
+# Cross-Origin-Opener/Embedder-Policy (build 312): cross-origin isolation, so the AI tools run on every CPU core (SharedArrayBuffer).
+# credentialless, not require-corp: fonts, images and CDN scripts from other sites keep loading. Safari ignores it and works as before.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
 /sw.js
   Cache-Control: no-cache
 /masar-config.js

@@ -1203,3 +1203,14 @@ The owner's photos came from an old demo file (gold selection points), so every 
   - DWG
   - EMF/WMF
   - GIF
+- **COOP/COEP:** اتضافوا في `_headers`.
+  - الإعداد: `Cross-Origin-Opener-Policy: same-origin` و `Cross-Origin-Embedder-Policy: credentialless`.
+  - النتيجة: أدوات الـ AI بقت تشتغل على كل الـ cores بدل core واحد.
+  - اتجرب على سيرفر محلي بنفس الـ headers، والصفحة بقت crossOriginIsolated، وكل دول اشتغلوا:
+    - Google Fonts
+    - مكتبات jsDelivr (PDF و transformers)
+    - الـ worker اللي بيحمّل onnxruntime
+    - موديلات huggingface
+    - الصور من مواقع تانية
+  - تسجيل الدخول بجوجل والدفع بـ Paymob شغالين بـ redirect مش popup، فمش بيتأثروا.
+  - Safari بيتجاهل الإعداد ده وبيشتغل زي الأول.
