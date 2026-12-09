@@ -1214,3 +1214,31 @@ The owner's photos came from an old demo file (gold selection points), so every 
     - الصور من مواقع تانية
   - تسجيل الدخول بجوجل والدفع بـ Paymob شغالين بـ redirect مش popup، فمش بيتأثروا.
   - Safari بيتجاهل الإعداد ده وبيشتغل زي الأول.
+
+### build 312 — الدفعة التانية: "كمل الناقص كله"
+- **Select على خطوط متداخلة:**
+  - رسمت بالـ Pen والـ Pencil والـ Line والـ Brush خطوط بتقطع بعض، وحددتها كذا مرة: كليك على كل خط، وعلى نقط التقاطع، وShift+كليك، وMarquee، وبعد التحريك.
+  - التحديد دايماً بيمسك الخط اللي فوق عند التقاطع، زي Illustrator. (`tests/selcross.js`)
+- **صيغ تصدير جديدة:**
+  - **GIF:** ألوان median cut وضغط LZW، والملف بيتفتح فعلاً بـ Pillow.
+  - **EPS:** PostScript حقيقي فيه paths وتدرجات smooth shading وclipping وصور بشفافيتها.
+    - Ghostscript رسمه مطابق للتصميم. (`tests/eps312.js`)
+  - **AI:** ملف .ai متوافق مع PDF، وده نفس اللي Illustrator بيعمله لما يحفظ بـ "Create PDF Compatible File".
+  - **EMF:** للـ Word والـ PowerPoint.
+    - الـ paths بتطلع vector حقيقي بالـ fill والـ stroke والـ caps والـ joins والـ dashes والـ even-odd والـ clipping masks.
+    - التدرجات والشفافية والـ effects بتتحول صورة في مكانها، لأن EMF مش بيقدر يشيلها بالظبط.
+    - LibreOffice فتحه ورسمه مطابق للتصميم. (`tests/emf312.js`)
+- **غلطة اتصلحت:** لو شكل فيه effect بيستخدم تدرج معرّف في شكل تاني، الشكل كان بيطلع فاضي في PDF وEPS وEMF. دلوقتي التدرج بيتنسخ معاه.
+- **مش هيتعمل:** DWG، لأنها صيغة مقفولة بتاعة Autodesk ومش مسموح يتكتب لها encoder مجاني. DXF بيتفتح في AutoCAD وبيأدي نفس الغرض. وWMF صيغة قديمة، وEMF هو اللي بيحل محلها.
+- **Outline mode:** الصور بقت بتظهر كإطار عليه X زي Illustrator. (`tests/misc312.js`)
+- **Recolor Artwork:** في Edit ▸ Edit Colors.
+  - فيه صف لكل لون في التصميم، وتقدر تغيّر أي لون.
+  - فيه Hue / Saturation / Brightness لكل الألوان مرة واحدة، و Colors بيقلل عدد الألوان، و Randomize، و Reset، و Preview.
+  - Cancel بيرجع كل حاجة زي ما كانت، و OK بيطبّق في خطوة undo واحدة. (`tests/recolor312.js`)
+- **Esc:** بقى بيقفل كل الـ dialogs صح.
+- **Unsharp Mask و Reduce Noise:** في Image Adjustments، وفيهم Preview.
+  - Reduce Noise بيحافظ على الحواف (guided filter). (`tests/sharpen312.js`)
+- **Select Subject:**
+  - الـ AI بيحدد الموضوع الرئيسي في الصورة، وبيظهر حواليه marching ants.
+  - فيه كمان Inverse وDeselect، والاختصارين Ctrl+Shift+I وCtrl+D في Masar Photo.
+  - أي Adjustment بيتطبّق على الجزء المحدد بس. (`tests/selsubject312.js`)

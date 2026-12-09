@@ -11233,6 +11233,9 @@ $b('.rbtg').addEventListener('click',()=>{const o=[...sel][0];if(o)RBMASK.toggle
 window.RBUP={run:(blob,o,cb)=>{const wk=rbWorker(),id=++RB.n;return new Promise((ok,no)=>{RB.jobs.set(id,{ok,no,cb,files:{}});wk.postMessage({cmd:'upscale',id,blob,model:o.model,scale:o.scale,strength:o.strength,lock:o.lock!==false})})},cancel:()=>rbCancel(),busy:()=>RB.busy};
 window.RBLAMA={run:(rgba,mask,cb)=>{const wk=rbWorker(),id=++RB.n;return new Promise((ok,no)=>{RB.jobs.set(id,{ok,no,cb,files:{}});wk.postMessage({cmd:'lama',id,rgba,mask},[rgba.buffer,mask.buffer])})},
   warm:cb=>{const wk=rbWorker(),id=++RB.n;return new Promise((ok,no)=>{RB.jobs.set(id,{ok,no,cb,files:{}});wk.postMessage({cmd:'lamawarm',id})})}};
+/* build 312: the subject matte for Select Subject (same model and edge refinement as Remove Background), as a canvas at up to 4096 px. window.__ssFake replaces the AI in tests */
+window.rbSubjectMask=async(img,prg)=>{if(window.__ssFake)return window.__ssFake(img);const model=(document.querySelector('.rbmd')||{}).value||'balanced';let r;try{r=await rbRun(img,model,prg||(()=>{}))}catch(e){if(model==='studio'&&String(e.message)!=='Cancelled'){r=await rbRun(img,'balanced',prg||(()=>{}));r.model='balanced'}else throw e}
+  const k=Math.min(1,4096/Math.max(img.naturalWidth,img.naturalHeight)),W=Math.max(1,Math.round(img.naturalWidth*k)),H=Math.max(1,Math.round(img.naturalHeight*k));return await rbBuildMask(img,r,r.model||model,prg||(()=>{}),W,H)};
 window.RBSAM={embed:(blob,cb)=>{const wk=rbWorker(),id=++RB.n;return new Promise((ok,no)=>{RB.jobs.set(id,{ok,no,cb,files:{}});wk.postMessage({cmd:'sam_embed',id,blob})})},point:(points,size)=>{const wk=rbWorker(),id=++RB.n;return new Promise((ok,no)=>{RB.jobs.set(id,{ok,no,files:{}});wk.postMessage({cmd:'sam_point',id,points,size:size==null?-1:size})})},busyJobs:()=>RB.jobs.size};window.rbOpen=rbStart;window.rbRun=rbRun;window.rbTarget=rbTarget;window.RBAI=RB;
 })();
 
@@ -13934,6 +13937,11 @@ const AB=i=>ARTS[i==null?ABI:i]||ARTS[ABI];
 /* ---------- rendering helpers ---------- */
 function svgFor(L,box,ai){/* the artwork of L (or everything) inside box, as an SVG string */
   const hide=L?objs.filter(o=>!L.includes(o)&&o.g.style.display!=='none'):[];hide.forEach(o=>{o.g.style.display='none'});let s;try{s=fileSVGString(ai)}finally{hide.forEach(o=>{o.g.style.display=''})}
+  /* a gradient, pattern, clip or filter that L uses but another object defines: copied in, so L alone still draws the same */
+  if(L){const lay=document.getElementById('layer'),add=[];for(let k=0;k<6;k++){const have=new Set([...s.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1])),miss=new Set();
+      for(const m of (s+add.join('')).matchAll(/url\(\s*["']?#([^"')\s]+)|href="#([^"]+)"/g)){const id=m[1]||m[2];if(!have.has(id)&&!add.some(x=>x.includes('id="'+id+'"')))miss.add(id)}
+      if(!miss.size)break;let got=0;miss.forEach(id=>{const e=lay&&lay.querySelector('#'+CSS.escape(id));if(e){add.push(new XMLSerializer().serializeToString(e));got++}});if(!got)break}
+    if(add.length)s=s.replace(/(<svg[^>]*>)/,'$1<defs>'+add.join('')+'</defs>')}
   if(box)s=s.replace(/<svg ([^>]*?)width="[^"]*" height="[^"]*" viewBox="[^"]*"/,(m,a)=>'<svg '+a+'width="'+box.w+'" height="'+box.h+'" viewBox="'+box.x+' '+box.y+' '+box.w+' '+box.h+'"');return s}
 function raster(svg0,w,h,scale,type,bg,q){return(window.fontEmbed?fontEmbed(svg0):Promise.resolve(svg0)).then(svg=>new Promise((ok,no)=>{const img=new Image(),u=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
   img.onload=()=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const x=c.getContext('2d');if(bg||type!=='image/png'&&type!=='image/webp'){x.fillStyle=bg||'#ffffff';x.fillRect(0,0,c.width,c.height)}
@@ -13955,13 +13963,13 @@ const ldScript=u=>new Promise((ok,no)=>{const s=document.createElement('script')
 const pdfLibs=()=>pdfLP||(pdfLP=(window.jspdf?Promise.resolve():ldScript(PDFL.j)).then(()=>window.svg2pdf?0:ldScript(PDFL.s)).then(()=>{if(!window.jspdf||!window.svg2pdf)throw new Error('the PDF writer did not load')}).catch(e=>{pdfLP=null;throw e}));
 const needsFlat=o=>{const g=o.g;if(g.style.display==='none')return false;if(/\S/.test(g.style.filter||'')&&g.style.filter!=='none')return true;
   return !!(g.matches('[filter],[style*="filter"]')||g.querySelector('[filter],[style*="filter"],foreignObject,text'))};
-async function vecPrep(idx,noFlat){
+async function vecPrep(idx,noFlat,moreFlat){
   const H0=hi,HS=hist.slice(),IS=typeof ISOH!=='undefined'?ISOH.slice():null,S0=new Set(sel),al=window.aiAlert;let flat=0;const out=[];
   try{window.aiAlert=()=>{};
     objs.forEach(o=>{delete o.g.dataset.lock;o.ll=false});
     sel=new Set(objs.filter(o=>o.g.style.display!=='none'&&outlOK(o)));if(sel.size){try{await outlCreate()}catch(_){}}
     /* the rest that PDF cannot draw exactly: rendered as images first, then put in place (so no image shows in another one's render) */
-    const fl=[];for(const o of objs){if(noFlat||!needsFlat(o))continue;const b=wbox(o);if(!b||!(b.w>0||b.h>0))continue;const m=Math.max(24,(b.w+b.h)*.25),box={x:Math.floor(b.x-m),y:Math.floor(b.y-m),w:Math.ceil(b.w+2*m),h:Math.ceil(b.h+2*m)};
+    const fl=[];for(const o of objs){if(noFlat||!(needsFlat(o)||(moreFlat&&o.g.style.display!=='none'&&moreFlat(o))))continue;const b=wbox(o);if(!b||!(b.w>0||b.h>0))continue;const m=Math.max(24,(b.w+b.h)*.25),box={x:Math.floor(b.x-m),y:Math.floor(b.y-m),w:Math.ceil(b.w+2*m),h:Math.ceil(b.h+2*m)};
       const r=await raster(svgFor([o],box),box.w,box.h,300/72,'image/png',null);const url=await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(r.blob)});fl.push({o,box,url})}
     fl.forEach(({o,box,url})=>{const im=document.createElementNS('http://www.w3.org/2000/svg','image');im.setAttribute('x',box.x);im.setAttribute('y',box.y);im.setAttribute('width',box.w);im.setAttribute('height',box.h);im.setAttribute('href',url);im.setAttribute('preserveAspectRatio','none');
       /* the image is the whole look of the object (its effects, opacity and clipping are in the pixels): it replaces the object's content in document space */
@@ -14109,6 +14117,52 @@ async function epsOf(i){const {out,flat}=await vecPrep([i]),A=out[0].A,host=docu
     '/MasarDict 40 dict def MasarDict begin\n/m/moveto load def/l/lineto load def/c/curveto load def/h/closepath load def/n/newpath load def/W/clip load def/W*/eoclip load def\n/f{fill}bind def/f*{eofill}bind def/S{stroke}bind def/q/gsave load def/Q/grestore load def\n/rg{setrgbcolor}bind def/RG{setrgbcolor}bind def/w/setlinewidth load def/J/setlinecap load def/j/setlinejoin load def/M/setmiterlimit load def/d/setdash load def\nend\n%%EndProlog\n%%Page: 1 1\nMasarDict begin\n';
   return{blob:new Blob([head+Pg.join('')+'end\nshowpage\n%%Trailer\n%%EOF\n'],{type:'application/postscript'}),nImg,flat,warn}}
 window.MXeps=epsOf;
+/* build 312: EMF (Windows Enhanced Metafile, for Word / PowerPoint / Office): real paths (fills, strokes with width, caps, joins, dashes, even-odd), clipping masks;
+   gradients, transparency and effects become images in place (EMF cannot hold them exactly), text outlined first. 1 logical unit = 1/20 pt */
+async function emfOf(i){const grad=o=>{const g=o.g;if(+getComputedStyle(g).opacity<1)return true;return !!g.querySelector('[fill^="url"],[stroke^="url"],[mask],[opacity],[fill-opacity],[stroke-opacity],[style*="opacity"]')||/url\(/.test(g.getAttribute('fill')||'')};
+  const {out,flat}=await vecPrep([i],false,grad),A=out[0].A,host=document.createElement('div');host.style.cssText='position:fixed;left:-99999px;top:0;width:10px;height:10px;overflow:hidden';document.body.appendChild(host);
+  const R=[];let nRec=0;const rec=(type,parts)=>{let n=8;parts.forEach(p=>n+=p.byteLength);const pad=(4-n%4)%4;const b=new Uint8Array(n+pad),v=new DataView(b.buffer);v.setUint32(0,type,true);v.setUint32(4,n+pad,true);let k=8;parts.forEach(p=>{b.set(new Uint8Array(p.buffer||p,p.byteOffset||0,p.byteLength),k);k+=p.byteLength});R.push(b);nRec++};
+  const I32=(...a)=>{const v=new DataView(new ArrayBuffer(a.length*4));a.forEach((x,k)=>v.setInt32(k*4,Math.round(x),true));return new Uint8Array(v.buffer)},U32=(...a)=>{const v=new DataView(new ArrayBuffer(a.length*4));a.forEach((x,k)=>v.setUint32(k*4,x>>>0,true));return new Uint8Array(v.buffer)},F32=(...a)=>{const v=new DataView(new ArrayBuffer(a.length*4));a.forEach((x,k)=>v.setFloat32(k*4,x,true));return new Uint8Array(v.buffer)};
+  const Z=20,WL=Math.round(A.w*Z),HL=Math.round(A.h*Z),WP=Math.max(1,Math.round(A.w*96/72)),HP=Math.max(1,Math.round(A.h*96/72)),BIG=I32(0,0,WP-1,HP-1);
+  const cref=c=>((Math.round(c[2]*255)<<16)|(Math.round(c[1]*255)<<8)|Math.round(c[0]*255))>>>0;
+  const rgb=c=>{const m=/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/.exec(c||'');return m?[+m[1]/255,+m[2]/255,+m[3]/255]:null};
+  let nImg=0;
+  try{host.innerHTML=out[0].svg.replace(/<\?xml[^>]*>/,'');const root=host.querySelector('svg');root.setAttribute('width',A.w);root.setAttribute('height',A.h);const RM=root.getScreenCTM().inverse(),DM=m=>new DOMMatrix([m.a,m.b,m.c,m.d,m.e,m.f]);
+    rec(17,[U32(8)]);rec(9,[I32(WL,HL)]);rec(11,[I32(WP,HP)]);rec(18,[U32(1)]);
+    const geom=e=>{if(e.tagName==='path')return parseD(e.getAttribute('d')||'');const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.appendChild(e.cloneNode());try{ensurePath({g})}catch(_){}const pe=g.querySelector('path');return pe?parseD(pe.getAttribute('d')||''):null};
+    const path=(S,M)=>{const T=(x,y)=>{const q=new DOMPoint(x,y).matrixTransform(M);return[q.x*Z,q.y*Z]};rec(59,[]);
+      S.forEach(sp=>{const P=sp.pts,m=P.length;if(!m)return;rec(27,[I32(...T(P[0].x,P[0].y))]);const cnt=sp.closed?m:m-1;
+        for(let k=0;k<cnt;k++){const a=P[k],b=P[(k+1)%m];if(!a.o&&!b.i){if(!(sp.closed&&k===m-1))rec(54,[I32(...T(b.x,b.y))]);continue}const c1=a.o||[a.x,a.y],c2=b.i||[b.x,b.y];rec(5,[BIG,U32(3),I32(...T(c1[0],c1[1]),...T(c2[0],c2[1]),...T(b.x,b.y))])}
+        if(sp.closed)rec(61,[])});rec(60,[])};
+    const ref=v=>{const m=/url\(["']?#([^"')]+)/.exec(v||'');return m?root.querySelector('#'+CSS.escape(m[1])):null};
+    const clip=e=>{for(let n=e,ch=[];;){if(!n||n===root){ch.forEach(({n,c})=>{c.querySelectorAll('path,rect,ellipse,circle,polygon,polyline').forEach(k=>{const S=geom(k);if(!S)return;const kt=k.transform&&k.transform.baseVal.consolidate();path(S,DM(RM.multiply(n.getScreenCTM())).multiply(kt?DM(kt.matrix):new DOMMatrix()));rec(19,[U32(getComputedStyle(k).clipRule==='evenodd'?1:2)]);rec(67,[U32(1)])})});return}
+        const cp=n.getAttribute&&n.getAttribute('clip-path');if(cp){const c=ref(cp);if(c)ch.unshift({n,c})}n=n.parentElement}};
+    const imgs=[];
+    root.querySelectorAll('path,rect,ellipse,circle,line,polyline,polygon,image').forEach(e=>{if(e.closest('defs,clipPath,mask,pattern,symbol,marker'))return;const cs=getComputedStyle(e);if(cs.display==='none'||cs.visibility==='hidden')return;
+      const M=DM(RM.multiply(e.getScreenCTM()));if(e.tagName==='image'){imgs.push({e,M,at:R.length});R.push(null);return}
+      const S=geom(e);if(!S)return;rec(33,[]);clip(e);const eo=cs.fillRule==='evenodd',fc=cs.fill&&cs.fill!=='none'&&e.tagName!=='line'&&e.tagName!=='polyline'?rgb(cs.fill):null,sw=parseFloat(cs.strokeWidth)||0,sc=rgb(cs.stroke!=='none'?cs.stroke:'');
+      if(fc){rec(39,[U32(1,0,cref(fc),0)]);rec(37,[U32(1)]);rec(37,[U32(0x80000008)]);rec(19,[U32(eo?1:2)]);path(S,M);rec(62,[BIG]);rec(37,[U32(0x80000005)]);rec(40,[U32(1)])}
+      if(sc&&sw>0){const k=Math.sqrt(Math.abs(M.a*M.d-M.b*M.c))||1,da=(cs.strokeDasharray&&cs.strokeDasharray!=='none')?cs.strokeDasharray.split(/[\s,]+/).map(v=>parseFloat(v)*k*Z).filter(v=>!isNaN(v)&&v>0):[];
+        const style=0x10000|({round:0,square:0x100,butt:0x200}[cs.strokeLinecap]??0x200)|({round:0,bevel:0x1000,miter:0x2000}[cs.strokeLinejoin]??0x2000)|(da.length?7:0);
+        rec(95,[U32(2,0,0,0,0),U32(style,Math.max(1,Math.round(sw*k*Z)),0,cref(sc),0,da.length),U32(...da.map(Math.round))]);rec(37,[U32(2)]);rec(37,[U32(0x80000005)]);rec(58,[U32(Math.max(1,Math.round(parseFloat(cs.strokeMiterlimit)||4)))]);path(S,M);rec(64,[BIG]);rec(37,[U32(0x80000008)]);rec(40,[U32(2)])}
+      rec(34,[I32(-1)])});
+    for(const {e,M,at} of imgs){const href=e.getAttribute('href')||e.getAttribute('xlink:href')||'';const I=await new Promise(ok=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>ok(null);im.src=href});if(!I||!I.naturalWidth){R[at]=new Uint8Array(0);continue}
+      const x=+e.getAttribute('x')||0,y=+e.getAttribute('y')||0,w=+e.getAttribute('width')||I.naturalWidth,h=+e.getAttribute('height')||I.naturalHeight,par=(e.getAttribute('preserveAspectRatio')||'xMidYMid meet').trim();let bx=x,by=y,bw=w,bh=h;
+      if(par!=='none'){const r=/slice/.test(par)?Math.max(w/I.naturalWidth,h/I.naturalHeight):Math.min(w/I.naturalWidth,h/I.naturalHeight);bw=I.naturalWidth*r;bh=I.naturalHeight*r;bx=x+(w-bw)/2;by=y+(h-bh)/2}
+      const k=Math.min(1,1600/Math.max(I.naturalWidth,I.naturalHeight)),iw=Math.max(1,Math.round(I.naturalWidth*k)),ih=Math.max(1,Math.round(I.naturalHeight*k)),c=document.createElement('canvas');c.width=iw;c.height=ih;c.getContext('2d').drawImage(I,0,0,iw,ih);const px=c.getContext('2d').getImageData(0,0,iw,ih).data;
+      const bits=new Uint8Array(iw*ih*4);for(let yy=0;yy<ih;yy++)for(let xx=0;xx<iw;xx++){const s=(yy*iw+xx)*4,d=((ih-1-yy)*iw+xx)*4,al=px[s+3]/255;bits[d]=Math.round(px[s+2]*al);bits[d+1]=Math.round(px[s+1]*al);bits[d+2]=Math.round(px[s]*al);bits[d+3]=px[s+3]}
+      const bmi=new DataView(new ArrayBuffer(40));bmi.setUint32(0,40,true);bmi.setInt32(4,iw,true);bmi.setInt32(8,ih,true);bmi.setUint16(12,1,true);bmi.setUint16(14,32,true);bmi.setUint32(16,0,true);bmi.setUint32(20,bits.length,true);
+      /* the image goes on through a world transform: its own rotation / skew are kept */
+      const W=M.multiply(new DOMMatrix().translate(bx,by).scale(bw/1000,bh/1000));const save=R.length;rec(33,[]);clip(e);rec(35,[F32(W.a*Z,W.b*Z,W.c*Z,W.d*Z,W.e*Z,W.f*Z)]);
+      const fixed=108;rec(114,[BIG,I32(0,0,1000,1000),new Uint8Array([0,0,255,1]),I32(0,0),F32(1,0,0,1,0,0),U32(0,0,fixed,40,fixed+40,bits.length),I32(iw,ih),new Uint8Array(bmi.buffer),bits]);rec(34,[I32(-1)]);
+      const add=R.splice(save);R[at]=(()=>{let n=0;add.forEach(b=>n+=b.length);const o=new Uint8Array(n);let q=0;add.forEach(b=>{o.set(b,q);q+=b.length});return o})();nImg++}
+  }finally{host.remove()}
+  rec(14,[U32(0,16,20)]);
+  const desc=new TextEncoder().encode('');let body=0;R.forEach(b=>body+=b.length);const hdr=new DataView(new ArrayBuffer(88));const mm=v=>Math.round(v*25.4/72*100);
+  hdr.setUint32(0,1,true);hdr.setUint32(4,88,true);[0,0,WP-1,HP-1].forEach((v,k)=>hdr.setInt32(8+k*4,v,true));[0,0,mm(A.w),mm(A.h)].forEach((v,k)=>hdr.setInt32(24+k*4,v,true));hdr.setUint32(40,0x464D4520,true);hdr.setUint32(44,0x10000,true);hdr.setUint32(48,88+body,true);hdr.setUint32(52,nRec+1,true);hdr.setUint16(56,3,true);hdr.setUint16(58,0,true);hdr.setUint32(60,0,true);hdr.setUint32(64,0,true);hdr.setUint32(68,0,true);hdr.setInt32(72,1920,true);hdr.setInt32(76,1080,true);hdr.setInt32(80,508,true);hdr.setInt32(84,286,true);
+  return{blob:new Blob([new Uint8Array(hdr.buffer),...R],{type:'image/emf'}),nImg,flat}}
+window.MXemf=emfOf;
+
 window.MXdxf=dxfOf;window.MXenc={encTIFF,encBMP,encTGA,encPSD,encGIF};
 /* "1-3, 5" -> artboard indexes (Illustrator's Range) */
 function abRange(t){const N=ARTS.length,r=new Set();String(t||'').split(/[,;\s]+/).filter(Boolean).forEach(p=>{const m=/^(\d+)(?:-(\d+))?$/.exec(p.trim());if(!m)return;let a=+m[1],b=m[2]?+m[2]:a;if(a>b)[a,b]=[b,a];for(let k=Math.max(1,a);k<=Math.min(N,b);k++)r.add(k-1)});return[...r].sort((a,b)=>a-b)}
@@ -14121,6 +14175,7 @@ async function exportAs(o){const F=o.fmt,mime={png:'image/png',jpg:'image/jpeg',
     const tx=T.map(t=>{const L=[...t.querySelectorAll(':scope > tspan')];return(L.length?L.map(x=>x.textContent).join(L.some(x=>x.hasAttribute('x')||x.hasAttribute('dy'))?'\r\n':''):t.textContent).trim()}).filter(Boolean);
     if(!tx.length){msg('Export: there is no text in the document');return}fileDownload(new Blob(['\ufeff'+tx.join('\r\n\r\n')+'\r\n'],{type:'text/plain;charset=utf-8'}),nm+'.txt');msg('Exported '+nm+'.txt ('+tx.length+' text object'+(tx.length>1?'s':'')+')');return}
   if(F==='eps'){for(const i of idx){const A=AB(i),suf=idx.length>1?'-'+(A.n||('Artboard '+(i+1))).replace(/\s+/g,'-'):'',r=await epsOf(i);fileDownload(r.blob,nm+suf+'.eps')}msg('Exported '+idx.length+' artboard'+(idx.length>1?'s':'')+' as EPS (vector, text as outlines)');return}
+  if(F==='emf'){for(const i of idx){const A=AB(i),suf=idx.length>1?'-'+(A.n||('Artboard '+(i+1))).replace(/\s+/g,'-'):'',r=await emfOf(i);fileDownload(r.blob,nm+suf+'.emf')}msg('Exported '+idx.length+' artboard'+(idx.length>1?'s':'')+' as EMF (vector, for Word / PowerPoint)');return}
   if(F==='ai'){const r=await vecPdf(idx);fileDownload(new Blob([r.blob],{type:'application/pdf'}),nm+'.ai');msg('Exported '+nm+'.ai (PDF-compatible Illustrator file, '+idx.length+' artboard'+(idx.length>1?'s':'')+', vector)');return}
   if(F==='dxf'){for(const i of idx){const A=AB(i),suf=idx.length>1?'-'+(A.n||('Artboard '+(i+1))).replace(/\s+/g,'-'):'',r=await dxfOf(i);fileDownload(r.blob,nm+suf+'.dxf')}msg('Exported '+idx.length+' artboard'+(idx.length>1?'s':'')+' as AutoCAD DXF (polylines, 1 unit = 1 pt)');return}
   if(F==='tif'||F==='bmp'||F==='tga'||F==='psd'||F==='gif'){const ppi=Math.round(o.ppi),bgc=F==='bmp'&&o.bg!=='white'?null:(o.bg==='white'?'#ffffff':null);
@@ -14142,7 +14197,7 @@ async function exportAs(o){const F=o.fmt,mime={png:'image/png',jpg:'image/jpeg',
 const XK='masar.exportas.v1';let XO={fmt:'png',range:'cur',ppi:144,bg:'transparent',q:90,pdfm:'vector',rng:''};try{Object.assign(XO,JSON.parse(localStorage.getItem(XK)||'{}'))}catch(_){}
 function exportAsDlg(selOnly){const L=S();if(selOnly&&!L.length){msg('Export Selection: select the artwork first');return}
   const opt=(k,v,t)=>'<option value="'+v+'"'+(String(XO[k])===String(v)?' selected':'')+'>'+t+'</option>';
-  const body='<label>Format<select data-k="fmt">'+opt('fmt','png','PNG')+opt('fmt','jpg','JPEG')+opt('fmt','webp','WebP')+opt('fmt','svg','SVG')+opt('fmt','tif','TIFF')+opt('fmt','gif','GIF')+opt('fmt','psd','Photoshop (PSD)')+opt('fmt','bmp','BMP')+opt('fmt','tga','Targa (TGA)')+(selOnly?'':opt('fmt','pdf','PDF (each artboard a page)')+opt('fmt','ai','Illustrator (.ai, PDF-compatible)')+opt('fmt','eps','Illustrator EPS (.eps)')+opt('fmt','dxf','AutoCAD (DXF)')+opt('fmt','txt','Text Format (TXT)'))+'</select></label>'+(selOnly?'':'<label>PDF<select data-k="pdfm">'+opt('pdfm','vector','Vector, text as outlines (print)')+opt('pdfm','image','Image of each page')+'</select></label>')+
+  const body='<label>Format<select data-k="fmt">'+opt('fmt','png','PNG')+opt('fmt','jpg','JPEG')+opt('fmt','webp','WebP')+opt('fmt','svg','SVG')+opt('fmt','tif','TIFF')+opt('fmt','gif','GIF')+opt('fmt','psd','Photoshop (PSD)')+opt('fmt','bmp','BMP')+opt('fmt','tga','Targa (TGA)')+(selOnly?'':opt('fmt','pdf','PDF (each artboard a page)')+opt('fmt','ai','Illustrator (.ai, PDF-compatible)')+opt('fmt','eps','Illustrator EPS (.eps)')+opt('fmt','emf','Enhanced Metafile (EMF)')+opt('fmt','dxf','AutoCAD (DXF)')+opt('fmt','txt','Text Format (TXT)'))+'</select></label>'+(selOnly?'':'<label>PDF<select data-k="pdfm">'+opt('pdfm','vector','Vector, text as outlines (print)')+opt('pdfm','image','Image of each page')+'</select></label>')+
     (selOnly?'':'<label>Artboards<select data-k="range">'+opt('range','cur','Current artboard')+opt('range','all','All artboards ('+ARTS.length+')')+opt('range','rng','Range')+'</select></label><label>Range<input data-k="rng" oninput="var r=this.parentNode.parentNode.querySelector(\'[data-k=range]\');if(r)r.value=\'rng\'" placeholder="e.g. 1-3, 5" value="'+esc(XO.rng||('1-'+ARTS.length))+'"></label>')+
     '<label>Resolution<select data-k="ppi">'+opt('ppi',72,'Screen (72 ppi, 1x)')+opt('ppi',144,'2x (144 ppi)')+opt('ppi',150,'Medium (150 ppi)')+opt('ppi',216,'3x (216 ppi)')+opt('ppi',300,'High (300 ppi)')+'</select></label>'+
     '<label>Background<select data-k="bg">'+opt('bg','transparent','Transparent (PNG, WebP)')+opt('bg','white','White')+'</select></label><label>Quality (JPEG, WebP)<input type="number" data-k="q" min="10" max="100" value="'+XO.q+'"></label>';
@@ -14861,6 +14916,23 @@ const OPS={
     const c=[0,1,2].map(k=>clipAt(H[k],.001)),mean=k=>{let s=0,n=0;for(let i=0;i<256;i++){const v=(i-c[k][0])*255/(c[k][1]-c[k][0]);s+=Math.max(0,Math.min(255,v))*H[k][i];n+=H[k][i]}return n?s/n:128};
     const m=[0,1,2].map(mean),avg=(m[0]+m[1]+m[2])/3,L=[0,1,2].map(k=>{const gm=Math.log(avg/255)/Math.log(Math.max(1,m[k])/255)||1;return lutOf(v=>255*Math.pow(Math.max(0,Math.min(1,(v-c[k][0])/(c[k][1]-c[k][0]))),gm))});return d=>applyLuts(d,L[0],L[1],L[2])}}
 };
+/* build 312: Filter ▸ Sharpen ▸ Unsharp Mask and Filter ▸ Noise ▸ Reduce Noise (Photoshop). Radii are in pixels of the full photo: the preview on a reduced copy scales them (p.__k) */
+function boxBlur(src,w,h,r){if(r<1)return Float32Array.from(src);const t=new Float32Array(w*h),o=new Float32Array(w*h),n=2*r+1;
+  for(let y=0;y<h;y++){const row=y*w;let s=0;for(let k=-r;k<=r;k++)s+=src[row+Math.min(w-1,Math.max(0,k))];for(let x=0;x<w;x++){t[row+x]=s/n;s+=src[row+Math.min(w-1,x+r+1)]-src[row+Math.max(0,x-r)]}}
+  for(let x=0;x<w;x++){let s=0;for(let k=-r;k<=r;k++)s+=t[Math.min(h-1,Math.max(0,k))*w+x];for(let y=0;y<h;y++){o[y*w+x]=s/n;s+=t[Math.min(h-1,y+r+1)*w+x]-t[Math.max(0,y-r)*w+x]}}return o}
+/* a gaussian of sigma s ~ three box passes */
+const gauss=(src,w,h,s)=>{if(s<.35)return Float32Array.from(src);const r=Math.max(1,Math.round(Math.sqrt(12*s*s/3+1)/2-.5));return boxBlur(boxBlur(boxBlur(src,w,h,r),w,h,r),w,h,r)};
+const chans=d=>{const n=d.width*d.height,a=d.data,C=[new Float32Array(n),new Float32Array(n),new Float32Array(n)];for(let i=0;i<n;i++){C[0][i]=a[i*4];C[1][i]=a[i*4+1];C[2][i]=a[i*4+2]}return C};
+OPS.us={n:'Unsharp Mask',p:{a:100,r:1.5,t:0},ui:[['Amount (%)','a',1,500],['Radius (px)','r',.1,50,.1],['Threshold (levels)','t',0,255]],
+  f:p=>d=>{const w=d.width,h=d.height,k=p.__k||1,a=d.data,C=chans(d),A=p.a/100,T=p.t;const B=C.map(c=>gauss(c,w,h,p.r*k));
+    for(let i=0;i<w*h;i++){const dl=(C[0][i]-B[0][i])*.299+(C[1][i]-B[1][i])*.587+(C[2][i]-B[2][i])*.114;if(Math.abs(dl)*2<T)continue;for(let c=0;c<3;c++)a[i*4+c]=C[c][i]+A*(C[c][i]-B[c][i])}}};
+OPS.rn={n:'Reduce Noise',p:{s:6,pd:40,sh:0},ui:[['Strength','s',0,10],['Preserve Details (%)','pd',0,100],['Sharpen Details (%)','sh',0,100]],
+  /* an edge-preserving (guided) filter on each channel: flat areas are smoothed, edges and texture above the noise level stay */
+  f:p=>d=>{if(!p.s)return;const w=d.width,h=d.height,k=p.__k||1,a=d.data,C=chans(d),r=Math.max(1,Math.round((1+p.s*.4)*k)),eps=Math.pow(p.s*6,2)*(1-p.pd/100*.85);
+    for(let c=0;c<3;c++){const I=C[c],n=w*h,II=new Float32Array(n);for(let i=0;i<n;i++)II[i]=I[i]*I[i];const mI=boxBlur(I,w,h,r),mII=boxBlur(II,w,h,r),A2=new Float32Array(n),B2=new Float32Array(n);
+      for(let i=0;i<n;i++){const v=mII[i]-mI[i]*mI[i],q=v/(v+eps);A2[i]=q;B2[i]=mI[i]-q*mI[i]}const mA=boxBlur(A2,w,h,r),mB=boxBlur(B2,w,h,r);for(let i=0;i<n;i++)C[c][i]=mA[i]*I[i]+mB[i]}
+    if(p.sh>0){const B=C.map(c=>gauss(c,w,h,1*k)),S=p.sh/100*1.5;for(let c=0;c<3;c++)for(let i=0;i<w*h;i++)C[c][i]+=S*(C[c][i]-B[c][i])}
+    for(let i=0;i<w*h;i++)for(let c=0;c<3;c++)a[i*4+c]=C[c][i]}};
 /* Brightness: a midtone (gamma) curve, so black and white stay put. Contrast: an S-curve around middle grey that never clips (Photoshop's non-legacy mode); below 0 it flattens toward grey */
 OPS.bc.f=p=>{const g=Math.pow(2,-p.b/100),k=Math.pow(2,p.c/50),sg=Math.log2(k);const L=lutOf(v=>{const u=Math.pow(v/255,g)-.5;
   return 255*(sg>1e-4?.5+.5*Math.tanh(sg*2*u)/Math.tanh(sg):.5+u*k)});return d=>applyLuts(d,L,L,L)};
@@ -14870,7 +14942,7 @@ OPS.hs.f=p=>{const dh=p.h/360,ds=p.s/100,dl=p.l/100;return d=>{const a=d.data;fo
   else if(dh||ds){let [h,s,l]=rgb2hsl(r,g,b);h=(h+dh+1)%1;s=ds>=0?s+(1-s)*ds*Math.min(1,s*4):s*(1+ds);[r,g,b]=hsl2rgb(h,Math.max(0,Math.min(1,s)),l)}
   if(dl>0){r+=(255-r)*dl;g+=(255-g)*dl;b+=(255-b)*dl}else if(dl<0){r*=1+dl;g*=1+dl;b*=1+dl}a[i]=r;a[i+1]=g;a[i+2]=b}}};
 /* ---------- run one adjustment over the selected photos ---------- */
-async function runOn(ims,k,p,max){const out=[];for(const im of ims){const src=im.__adj0||hrefOf(im),I=await load(src),P=pixels(I,max),H=histo(P.d);OPS[k].f(p,H)(P.d);P.x.putImageData(P.d,0,0);out.push({im,c:P.c,src})}return out}
+async function runOn(ims,k,p,max){const out=[];for(const im of ims){const src=im.__adj0||hrefOf(im),I=await load(src),P=pixels(I,max),H=histo(P.d),SL=PSEL.get(im),O=SL?new Uint8ClampedArray(P.d.data):null;OPS[k].f(Object.assign({},p,{__k:P.c.width/I.naturalWidth}),H)(P.d);if(SL)selBlend(SL,O,P.d);P.x.putImageData(P.d,0,0);out.push({im,c:P.c,src})}return out}
 const mimeOf=u=>{const m=/^data:(image\/[a-z+.-]+)/i.exec(u);const t=m?m[1].toLowerCase():'image/png';return t==='image/jpeg'||t==='image/webp'?t:'image/png'};
 async function commitAdj(ims,k,p){const R=await runOn(ims,k,p,0);for(const r of R){const t=mimeOf(r.src);r.im.setAttribute('href',r.c.toDataURL(t,.95));r.im.removeAttribute('xlink:href');delete r.im.__adj0}
   commit();draw();msg(OPS[k].n+' applied to '+R.length+' photo'+(R.length>1?'s':'')+' at full resolution')}
@@ -14912,18 +14984,42 @@ function dlg(k){const ims=IMGS();if(!ims.length){need(OPS[k].n);return}
     const tw=box.querySelector(t.dataset.k?'[data-n="'+key+'"]':'[data-k="'+key+'"]');if(tw&&tw!==t&&t.type!=='checkbox'&&t.tagName!=='SELECT')tw.value=v;
     if(k==='lv'&&key==='ch'){}drawCv();if(!(O.curves&&key==='ch'))preview()});
   pv.addEventListener('change',preview);preview()}
+/* ---------- build 312: Select Subject (Photoshop's Select ▸ Subject): one click, the AI selects the main subject as a pixel selection (marching ants).
+   Every adjustment / filter then changes only the selection; Inverse selects the background instead (blur it, darken it...), Deselect drops it ---------- */
+const PSEL=new WeakMap();let ANT=null,ANTIM=null,ANTT=0;
+const selMask=(SL,w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(SL.c,0,0,w,h);const d=x.getImageData(0,0,w,h).data,m=new Float32Array(w*h);for(let i=0;i<w*h;i++){const v=d[i*4]/255;m[i]=SL.inv?1-v:v}return m};
+function selBlend(SL,O,d){const m=selMask(SL,d.width,d.height),a=d.data;for(let i=0;i<m.length;i++){const t=m[i];if(t>=1)continue;for(let c=0;c<3;c++){const j=i*4+c;a[j]=O[j]+(a[j]-O[j])*t}a[i*4+3]=O[i*4+3]}}
+function antsOff(){if(ANT){clearInterval(ANT.t);ANT.cv.remove();ANT=null}ANTIM=null}
+function antsOn(im){antsOff();const SL=PSEL.get(im);if(!SL)return;ANTIM=im;const cv=document.createElement('canvas');cv.id='pxants';cv.style.cssText='position:fixed;left:0;top:0;pointer-events:none;z-index:36;transform-origin:0 0';document.body.appendChild(cv);
+  const I0=SL.c,k=Math.min(1,900/Math.max(I0.width,I0.height)),w=Math.max(2,Math.round(I0.width*k)),h=Math.max(2,Math.round(I0.height*k));cv.width=w;cv.height=h;const m=selMask(SL,w,h),E=[];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=m[y*w+x]>=.5;if(!v)continue;if(x===0||y===0||x===w-1||y===h-1||m[y*w+x-1]<.5||m[y*w+x+1]<.5||m[(y-1)*w+x]<.5||m[(y+1)*w+x]<.5)E.push(x,y)}
+  const paint=()=>{if(!im.isConnected||!PSEL.has(im)){antsOff();return}const cs=im.closest('g')&&getComputedStyle(im).display==='none';const ctm=im.getScreenCTM();if(!ctm||cs){cv.style.display='none';return}cv.style.display='';
+    const X=+im.getAttribute('x')||0,Y=+im.getAttribute('y')||0,W=+im.getAttribute('width'),H=+im.getAttribute('height');cv.style.transform='matrix('+ctm.a+','+ctm.b+','+ctm.c+','+ctm.d+','+ctm.e+','+ctm.f+') translate('+X+'px,'+Y+'px) scale('+(W/w)+','+(H/h)+')';
+    const x=cv.getContext('2d'),id=x.createImageData(w,h),D=id.data;ANTT=(ANTT+1)%8;for(let i=0;i<E.length;i+=2){const p=(E[i+1]*w+E[i])*4,on=((E[i]+E[i+1]+ANTT)&7)<4;D[p]=D[p+1]=D[p+2]=on?0:255;D[p+3]=255}x.putImageData(id,0,0)};
+  ANT={cv,t:setInterval(paint,160),paint};paint()}
+{const _d=draw;draw=function(){const r=_d.apply(this,arguments);try{if(ANT)ANT.paint()}catch(_){}return r}}
+async function selSubject(){const ims=IMGS();if(ims.length!==1){need('Select Subject');if(ims.length>1)msg('Select Subject: select one photo');return}const im=ims[0];
+  msg('Select Subject: finding the subject…');try{const I=await load(hrefOf(im)),c=await window.rbSubjectMask(I,p=>{if(p.phase==='download')msg('Select Subject: downloading the AI model '+p.mb.toFixed(0)+(p.tot?' / '+p.tot.toFixed(0):'')+' MB (first time only)');else if(p.phase==='infer')msg('Select Subject: finding the subject… ('+p.dev+')')});
+    PSEL.set(im,{c,inv:false});antsOn(im);msg('Subject selected: adjustments and filters now change only the subject · Inverse (Ctrl+Shift+I in Masar Photo) for the background · Deselect (Ctrl+D)')}
+  catch(e){msg('Select Subject: '+(e.message||e))}}
+const selIm=()=>{const ims=IMGS();return ims.find(im=>PSEL.has(im))||null};
+function selInverse(){const im=selIm();if(!im)return;const SL=PSEL.get(im);SL.inv=!SL.inv;antsOn(im);msg(SL.inv?'Selection inverted: the background is selected':'Selection inverted: the subject is selected')}
+function selNone(){const im=selIm();if(!im)return;PSEL.delete(im);antsOff();msg('Deselected: adjustments change the whole photo')}
+window.pxSel={get:im=>PSEL.get(im),selSubject,selInverse,selNone,set:(im,c,inv)=>{PSEL.set(im,{c,inv:!!inv});antsOn(im)}};
 window.imgAdj={OPS,dlg,quick,curveLut,run:(k,p)=>commitAdj(IMGS(),k,Object.assign(JSON.parse(JSON.stringify(OPS[k].p||{})),p||{}))};
 /* ---------- menus ---------- */
 const PH=()=>!!(window.MODE&&window.MODE.get&&window.MODE.get()==='photo'),K=x=>PH()?x:undefined;
-const items=()=>[{t:'Brightness/Contrast…',f:()=>dlg('bc'),en:()=>IMGS().length>0},{t:'Levels…',k:K('Ctrl+L'),f:()=>dlg('lv'),en:()=>IMGS().length>0},{t:'Curves…',k:K('Ctrl+M'),f:()=>dlg('cv'),en:()=>IMGS().length>0},{t:'Exposure…',f:()=>dlg('ex'),en:()=>IMGS().length>0},{sep:1},
+const items=()=>[{t:'Select Subject',f:()=>selSubject(),en:()=>IMGS().length===1},{t:'Inverse Selection',k:K('Ctrl+Shift+I'),f:()=>selInverse(),en:()=>!!selIm()},{t:'Deselect Pixels',k:K('Ctrl+D'),f:()=>selNone(),en:()=>!!selIm()},{sep:1},{t:'Brightness/Contrast…',f:()=>dlg('bc'),en:()=>IMGS().length>0},{t:'Levels…',k:K('Ctrl+L'),f:()=>dlg('lv'),en:()=>IMGS().length>0},{t:'Curves…',k:K('Ctrl+M'),f:()=>dlg('cv'),en:()=>IMGS().length>0},{t:'Exposure…',f:()=>dlg('ex'),en:()=>IMGS().length>0},{sep:1},
   {t:'Vibrance…',f:()=>dlg('vb'),en:()=>IMGS().length>0},{t:'Hue/Saturation…',k:K('Ctrl+U'),f:()=>dlg('hs'),en:()=>IMGS().length>0},{sep:1},
-  {t:'Auto Tone',k:K('Ctrl+Shift+L'),f:()=>quick('at'),en:()=>IMGS().length>0},{t:'Auto Contrast',k:K('Ctrl+Alt+Shift+L'),f:()=>quick('ac'),en:()=>IMGS().length>0},{t:'Auto Color',k:K('Ctrl+Shift+B'),f:()=>quick('ao'),en:()=>IMGS().length>0}];
+  {t:'Auto Tone',k:K('Ctrl+Shift+L'),f:()=>quick('at'),en:()=>IMGS().length>0},{t:'Auto Contrast',k:K('Ctrl+Alt+Shift+L'),f:()=>quick('ac'),en:()=>IMGS().length>0},{t:'Auto Color',k:K('Ctrl+Shift+B'),f:()=>quick('ao'),en:()=>IMGS().length>0},{sep:1},
+  {t:'Unsharp Mask…',f:()=>dlg('us'),en:()=>IMGS().length>0},{t:'Reduce Noise…',f:()=>dlg('rn'),en:()=>IMGS().length>0}];
 window.imgAdjItems=items;
 const M=window.MENUS,m=M&&M.find(x=>x[0]==='Object');if(m){const f=m[1];m[1]=()=>{const L=f();try{const i=L.findIndex(it=>it&&it.t==='Crop Image');const it={t:'Image Adjustments',sub:()=>window.imgAdjItems()};if(i>=0)L.splice(i,0,it);else L.push({sep:1},it)}catch(e){console.error(e)}return L}}
 /* Photoshop's shortcuts, in Masar Photo while a photo is selected (in Masar Vector the keys keep their Illustrator meaning) */
 addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.repeat)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(document.querySelector('.fxm'))return;
   if(typeof ted_s!=='undefined'&&ted_s)return;if(!PH()||!IMGS().length)return;const c=e.code,s=e.shiftKey,a=e.altKey;let act=null;
   if(c==='KeyL'&&!s&&!a)act=()=>dlg('lv');else if(c==='KeyM'&&!s&&!a)act=()=>dlg('cv');else if(c==='KeyU'&&!s&&!a)act=()=>dlg('hs');
+  else if(c==='KeyI'&&s&&!a&&selIm())act=()=>selInverse();else if(c==='KeyD'&&!s&&!a&&selIm())act=()=>selNone();
   else if(c==='KeyL'&&s&&!a)act=()=>quick('at');else if(c==='KeyL'&&s&&a)act=()=>quick('ac');else if(c==='KeyB'&&s&&!a)act=()=>quick('ao');
   if(act){e.preventDefault();e.stopImmediatePropagation();act()}},true);
 })();
