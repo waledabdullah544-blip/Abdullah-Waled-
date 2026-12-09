@@ -200,7 +200,7 @@ nav .fsb button{width:14px;height:16px;font-size:10px;line-height:1;border-radiu
 #dlg input[type=number]{width:80px;height:24px;border:1px solid var(--line);border-radius:3px;background:var(--field);color:var(--ink);padding:0 6px;font:inherit}
 #mlab{position:fixed;z-index:70;display:none;pointer-events:none;background:#3a3a3d;color:#fff;font:600 11px/1 Cairo,"Segoe UI",sans-serif;padding:5px 7px;border-radius:3px;white-space:pre;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 #dlg select{height:24px;border:1px solid var(--line);border-radius:3px;background:var(--field);color:var(--ink);font:inherit;padding:0 4px;min-width:120px}#dlg .tdr{flex-direction:column;align-items:stretch;gap:4px}#dlg .tdrr{display:flex;align-items:center;gap:6px}#dlg .tdrr small{color:var(--mute);font-size:10px}#dlg .tdrr input[type=range]{flex:1;min-width:90px}#dlg .tdrr input[type=text]{width:52px}
-#dlg .mvg{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:4px;padding:8px 10px}#dlg .mvh{color:var(--mute);margin-bottom:2px}#dlg .mvg label{justify-content:flex-end}#dlg input[type=text]{width:96px;height:24px;border:1px solid var(--line);border-radius:3px;background:var(--field);color:var(--ink);padding:0 6px;font:inherit}#dlg label i{font-style:normal;color:var(--mute);width:14px}#dlg .mvdis{opacity:.55}
+#dlg .tdcols{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}#dlg .tdcols>div{display:flex;flex-direction:column;gap:10px}#dlg .mvg{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:4px;padding:8px 10px}#dlg .mvh{color:var(--mute);margin-bottom:2px}#dlg .mvg label{justify-content:flex-end}#dlg input[type=text]{width:96px;height:24px;border:1px solid var(--line);border-radius:3px;background:var(--field);color:var(--ink);padding:0 6px;font:inherit}#dlg label i{font-style:normal;color:var(--mute);width:14px}#dlg .mvdis{opacity:.55}
 #dlg .xg label{justify-content:flex-start}#dlg .dr{display:flex;gap:6px;justify-content:flex-end;margin-top:4px}
 #dlg .dr button{height:26px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:var(--hov);color:var(--ink);font:inherit;cursor:default}
 #dlg #dok{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}#dlg #dok:hover{background:var(--brand-h);border-color:var(--brand-h)}
@@ -504,7 +504,7 @@ select.prfxs{width:44px;height:24px;padding:0 4px;font-style:italic;font-weight:
 <div id="chp" role="dialog" aria-label="Character" style="display:none"></div>
 <div id="pap" role="dialog" aria-label="Paragraph" style="display:none"></div>
 <div id="tbpanel" role="dialog" aria-label="Tabs" style="display:none"></div>
-<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 311</span></footer>
+<footer><button id="zout" type="button" class="zb" title="Zoom Out (Ctrl+-)">−</button><span id="zm" title="Click: 100%" style="cursor:default">100%</span><button id="zin" type="button" class="zb" title="Zoom In (Ctrl++)">+</button><span id="abn" title="Artboard Navigation"><button id="abp" type="button" class="zb" disabled title="Previous Artboard">◀</button><span id="abi" title="Artboard 1 of 1">1</span><button id="abx" type="button" class="zb" disabled title="Next Artboard">▶</button></span><span id="tn">Selection Tool</span><span id="hint" dir="ltr"></span><span id="ver" title="Masar build" style="opacity:.6">build 312</span></footer>
 <script>
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const cv=$('#cv'),world=$('#world'),layer=$('#layer'),selg=$('#selg'),peng=$('#peng'),mq=$('#mq'),zm=$('#zm');
@@ -629,7 +629,7 @@ function info(L){
   for(const k in F){F[k].disabled=!on;if(document.activeElement!==F[k])F[k].value=on?(+(k==='x'?u.x+REF[0]*u.w:k==='y'?u.y+REF[1]*u.h:u[k])).toFixed(2):''}
 }
 var VROT=window.VROT||0;/* artwork point -> canvas point (with the view rotation) */function w2s(x,y){if(!VROT)return[x*z+px,y*z+py];const a=VROT*Math.PI/180,X=x*z,Y=y*z;return[px+X*Math.cos(a)-Y*Math.sin(a),py+X*Math.sin(a)+Y*Math.cos(a)]}/* build 270: Rotate View angle (degrees), about the artwork origin so zoom-at-cursor and panning keep their maths */
-function view(){world.setAttribute('transform',`translate(${px} ${py})`+(VROT?` rotate(${VROT})`:'')+` scale(${z})`);zm.textContent=Math.round(z*100)+'%';$('#tab').textContent=(window.DOCNAME||'Untitled-1')+' @ '+Math.round(z*100)+'% '+(cv.classList.contains('outlv')?'('+(window.DOCMODE||'RGB')+'/Outline)':'('+(window.DOCMODE||'RGB')+'/Preview)');draw();penDraw();cuDraw();placeEditor();if(typeof tbView==='function')tbView();try{abLabels()}catch(_){}}
+function view(){world.setAttribute('transform',`translate(${px} ${py})`+(VROT?` rotate(${VROT})`:'')+` scale(${z})`);zm.textContent=Math.round(z*100)+'%';if(!$('#tab').querySelector('input'))$('#tab').textContent=(window.DOCNAME||'Untitled-1')+' @ '+Math.round(z*100)+'% '+(cv.classList.contains('outlv')?'('+(window.DOCMODE||'RGB')+'/Outline)':'('+(window.DOCMODE||'RGB')+'/Preview)');draw();penDraw();cuDraw();placeEditor();if(typeof tbView==='function')tbView();try{abLabels()}catch(_){}}
 /* ---- artboards: ARTS = [{id,n,x,y,w,h}] in artwork coordinates; ABI = the active one, ABX/ABY/ABW/ABH its rectangle ---- */
 let ARTS=[{id:1,n:'Artboard 1',x:0,y:0,w:800,h:600}],ABI=0,ABN=1,ABX=0,ABY=0,ABW=800,ABH=600;
 function abSync(){const a=ARTS[ABI]||ARTS[0];ABX=a.x;ABY=a.y;ABW=a.w;ABH=a.h}
@@ -2015,7 +2015,7 @@ function ftdRec(){if(st.lastA){xfRec(st.lastA,{A:1},false,false);return}
   if(!st.Q)return;const B=st.B,W0=B.x1-B.x0||1e-9,H0=B.y1-B.y0||1e-9;
   LASTXF={ftd:{persp:!!st.persp,Qn:st.Q.map(q=>{const l=B.toL(q);return[(l[0]-B.x0)/W0,(l[1]-B.y0)/H0]})},copy:false}}
 function xfSel(A,copy){const L=copy?dupSel():[...sel];L.forEach(o=>bakeAffine(o,A));addRot(L,A);sel=new Set(L);commit();draw()}
-const closeDlg=()=>{$('#dlg').style.display='none';if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()};
+const closeDlg=()=>{const D=$('#dlg');if(D.__onclose){const f=D.__onclose;D.__onclose=null;try{f()}catch(_){}}D.style.display='none';if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()};
 let XFOPEN=null,XPREV=true,XPAT=true,XOBJ=true,XSS=false;const XMEM={};
 function openDlg(kind){
   if(!sel.size||XFOPEN||MVOPEN)return;const d=$('#dlg'),O=orgPt(),S0=[...sel],D0=[...dsSel],base=hist[hi],M=XMEM[kind]||{},rel=!ORG;
@@ -3020,13 +3020,23 @@ function shpRecognize(P){
         C.push({k:'rectO',e:shpPolyErr(P,V)*1.12,th:bs.th,w:bs.u1-bs.u0,h:bs.v1-bs.v0,ctr:bk((bs.u0+bs.u1)/2,(bs.v0+bs.v1)/2)})}}}
   /* ellipse */
   {const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=w/2,ry=h/2;let s=0;for(const q of P){const dx=q[0]-cx,dy=q[1]-cy,r=Math.hypot(dx,dy),rho=Math.hypot(dx/rx,dy/ry);s+=rho>1e-9?Math.abs(rho-1)*r/rho:Math.min(rx,ry)}C.push({k:'ell',e:s/P.length,x:x0,y:y0,w,h})}
+  /* build 312: the same ellipse fitted to the whole stroke, not to its extremes - a shaky hand's jitter pushes the box out, so a shaky circle measured
+     against the box ellipse lost to a hexagon. Centre = mean of the arc-length-weighted points, radii = mean |dx|, |dy| × π/2 (exact for an ellipse) */
+  {let sw=0,mx=0,my=0;const wt=P.map((q,i)=>{const p0=P[(i+P.length-1)%P.length],p1=P[(i+1)%P.length];return(Math.hypot(q[0]-p0[0],q[1]-p0[1])+Math.hypot(p1[0]-q[0],p1[1]-q[1]))/2});
+    P.forEach((q,i)=>{sw+=wt[i];mx+=q[0]*wt[i];my+=q[1]*wt[i]});if(sw>0){mx/=sw;my/=sw;let ax=0,ay=0;P.forEach((q,i)=>{ax+=Math.abs(q[0]-mx)*wt[i];ay+=Math.abs(q[1]-my)*wt[i]});const rx=ax/sw*Math.PI/2,ry=ay/sw*Math.PI/2;
+      if(rx>1e-6&&ry>1e-6){let s2=0;for(const q of P){const dx=q[0]-mx,dy=q[1]-my,r=Math.hypot(dx,dy),rho=Math.hypot(dx/rx,dy/ry);s2+=rho>1e-9?Math.abs(rho-1)*r/rho:Math.min(rx,ry)}
+        C.push({k:'ell',e:s2/P.length,x:mx-rx,y:my-ry,w:2*rx,h:2*ry})}}}
   /* equilateral triangle and hexagon */
   const H=shpHull(P);let A2=0,gx=0,gy=0;for(let i=0;i<H.length;i++){const p=H[i],q=H[(i+1)%H.length],c=p[0]*q[1]-q[0]*p[1];A2+=c;gx+=(p[0]+q[0])*c;gy+=(p[1]+q[1])*c}
   if(Math.abs(A2)>1e-9){gx/=3*A2;gy/=3*A2;
     [3,5,6].forEach(n=>{let best=null;const Rm=Math.max(...H.map(q=>Math.hypot(q[0]-gx,q[1]-gy)));
       for(let i=0;i<60;i++){const th=-Math.PI/2+i*(2*Math.PI/n)/60;for(const f of [.9,.96,1]){const e=shpPolyErr(P,shpNgon(gx,gy,Rm*f,th,n));if(!best||e<best.e)best={k:'po',n,e,cx:gx,cy:gy,R:Rm*f,th}}}
       /* upright when close */const st=2*Math.PI/n,base=-Math.PI/2+(n===6?st/2:0);let d=((best.th-base)%st+st)%st;if(d>st/2)d-=st;if(Math.abs(d)<.26)best.th=base;
-      best.e*=1.05;C.push(best)})}
+      best.e*=n>=5?1.22:1.05;
+      /* build 312: a real n-gon comes in toward the centre between its corners (to cos(π/n) of the corner radius); a shaky circle does not. Average the stroke's radius
+         near the corner directions and near the edge-middle directions: when they are about equal, it is a circle, not a hexagon / pentagon */
+      if(n>=5){let rv=0,nv=0,rm=0,nm=0;for(const q of P){const r=Math.hypot(q[0]-gx,q[1]-gy);let d=((Math.atan2(q[1]-gy,q[0]-gx)-best.th)%st+st)%st;if(d<st*.15||d>st*.85){rv+=r;nv++}else if(Math.abs(d-st/2)<st*.15){rm+=r;nm++}}
+        if(nv>2&&nm>2){const ratio=(rm/nm)/(rv/nv),want=Math.cos(Math.PI/n);if(ratio>(want+1)/2)best.e*=1.8}}/* build 312: a shaky circle is not a pentagon / hexagon - many-sided polygons must beat the ellipse clearly */C.push(best)})}
   /* star (n points, 5..12): the radial profile around the centre has n clear peaks and deep valleys */
   {const cx=(x0+x1)/2,cy=(y0+y1)/2,NB=120,rs=new Float64Array(NB),cn=new Int32Array(NB),rmx=new Float64Array(NB);
     /* centroid of the gesture polygon (more reliable than the box for a rotated star) */
@@ -3451,7 +3461,7 @@ const _view=view;view=function(){_view();gridUpd()};
 function gridToggle(){const on=GRIDG.getAttribute('display')==='none';GRIDG.setAttribute('display',on?'':'none');gridUpd()}
 const _pt=pt;pt=function(e){const p=_pt(e);if(SNAPG&&PDOWN&&(SG.includes(tool)||['ln','p','cu','ar','spi','rgr','pgr','kn','sc','gr','pc','er','bb'].includes(tool))){p.x=Math.round(p.x/GS)*GS;p.y=Math.round(p.y/GS)*GS}return p};
 function panelsToggle(all){const b=document.body,c=all?'hp-all':'hp-sub';const other=all?'hp-sub':'hp-all';b.classList.remove(other);b.classList.toggle(c);dispatchEvent(new Event('resize'))}
-(()=>{const t=document.createElement('style');t.textContent='body.hp-all header,body.hp-all nav,body.hp-all footer,body.hp-all #tabs,body.hp-all #chp,body.hp-all #pap,body.hp-all #tbpanel,body.hp-all #tbed,body.hp-sub #chp,body.hp-sub #pap,body.hp-sub #tbpanel,body.hp-sub #tbed{display:none!important}#cv.outlv #layer path,#cv.outlv #layer rect,#cv.outlv #layer ellipse,#cv.outlv #layer line,#cv.outlv #layer polygon,#cv.outlv #layer polyline{fill:none!important;stroke:#1e1e1e!important;stroke-width:1px!important;vector-effect:non-scaling-stroke;filter:none!important}#cv.outlv #layer text{fill:none!important;stroke:#1e1e1e!important;stroke-width:.6px!important;vector-effect:non-scaling-stroke}#cv.outlv #layer{opacity:1!important}';document.head.appendChild(t)})();
+(()=>{const t=document.createElement('style');t.textContent='body.hp-all header,body.hp-all nav,body.hp-all footer,body.hp-all #tabs,body.hp-all #chp,body.hp-all #pap,body.hp-all #tbpanel,body.hp-all #tbed,body.hp-sub #chp,body.hp-sub #pap,body.hp-sub #tbpanel,body.hp-sub #tbed{display:none!important}#cv.outlv #layer path,#cv.outlv #layer rect,#cv.outlv #layer ellipse,#cv.outlv #layer circle,#cv.outlv #layer line,#cv.outlv #layer polygon,#cv.outlv #layer polyline{fill:none!important;stroke:#1e1e1e!important;stroke-width:1px!important;vector-effect:non-scaling-stroke;filter:none!important}#cv.outlv #layer text{fill:none!important;stroke:#1e1e1e!important;stroke-width:.6px!important;vector-effect:non-scaling-stroke}#cv.outlv #layer{opacity:1!important}';document.head.appendChild(t)})();
 addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||ted_s||(e.target.closest&&e.target.closest('#dlg')))return;
   const c=e.ctrlKey||e.metaKey,code=e.code;let h=true;
   if(c&&code==='Digit8'&&!e.shiftKey){e.altKey?releaseCompound():makeCompound()}
@@ -4370,6 +4380,7 @@ addEventListener('keydown',e=>{if(genKey(e))e.stopImmediatePropagation()},true);
 function toolDlg(title,fields,o,onOk){const d=$('#dlg');
   const row=f=>{const v=o[f.k];
     if(f.type==='grp')return'<div class="mvg"><span class="mvh">'+f.label+'</span>'+f.rows.map(row).join('')+'</div>';
+    if(f.type==='cols')return'<div class="tdcols">'+f.cols.map(c=>'<div>'+c.map(row).join('')+'</div>').join('')+'</div>';
     if(f.type==='num')return'<label>'+f.label+': <input data-k="'+f.k+'" type="text" inputmode="decimal" value="'+fmt4(v)+'"> <i>'+(f.unit||'')+'</i></label>';
     if(f.type==='sel')return'<label>'+f.label+': <select data-k="'+f.k+'">'+f.opts.map(([val,t])=>'<option value="'+val+'"'+(String(val)===String(v)?' selected':'')+'>'+t+'</option>').join('')+'</select></label>';
     if(f.type==='chk')return'<label class="tdc"><input data-k="'+f.k+'" type="checkbox"'+(v?' checked':'')+'> '+f.label+'</label>';
@@ -4440,7 +4451,7 @@ function openShapeDlg(t,at){
     sel=new Set([ob]);commit();draw()})}
 function rememberShape(s){try{if(!s.o)return;if(s.mode==='draw'){const b=wbox(s.o);SHOPT[s.t].w=r3(b.w);SHOPT[s.t].h=r3(b.h)}
   else{const P=JSON.parse(s.o.g.firstElementChild.getAttribute('data-p')||'{}');if(s.t==='rr'){SHOPT.rr.w=P.w;SHOPT.rr.h=P.h}else if(s.t==='po')SHOPT.po.r=P.R;else if(s.t==='sr')SHOPT.sr.r1=P.R}}catch(_){}}
-const PCO={fid:2,fill:0,keep:1,altSm:0,close:1,closeD:15,edit:1,editD:12},BRO={fid:2,fill:0,keep:1,edit:1,editD:12},SMO={fid:3},EYO={fill:1,stroke:1,ch:1,pa:1,tr:1,size:1},EYA={fill:1,stroke:1,tr:1,ch:1,pa:1},BBO={keep:1,merge:0,fid:2,angle:0,round:100,vsz:'f',vszv:5,vang:'f',vangv:15,vrnd:'f',vrndv:20};
+const PCO={fid:2,fill:0,keep:1,altSm:1,close:1,closeD:15,edit:1,editD:12},BRO={fid:2,fill:0,keep:1,edit:1,editD:12},SMO={fid:3},EYO={fill:1,stroke:1,ch:1,pa:1,tr:1,size:1},EYA={fill:1,stroke:1,tr:1,ch:1,pa:1},BBO={keep:1,merge:0,fid:2,angle:0,round:100,vsz:'f',vszv:5,vang:'f',vangv:15,vrnd:'f',vrndv:20};
 const FIDK=[.4,1,2,4,8],BRK=[.3,.6,1.2,2.4,4.8],SMK=[3,5,8,12,18];
 const FIDF={type:'range',k:'fid',label:'Fidelity',min:1,max:5,lo:'Accurate',hi:'Smooth'};
 const VAROP=[['f','Fixed'],['r','Random'],['p','Pressure']];
@@ -4537,7 +4548,7 @@ function pcMove(e){const evs=e.getCoalescedEvents?e.getCoalescedEvents():[];st.p
 /* Alt temporarily switches the Pencil to the Smooth tool when that option is on */
 /* build 307: also the Paintbrush and the Blob Brush (Illustrator); the tool comes back when Alt is released - after the smoothing drag if Alt is let go during it */
 let PCTMP=false,PCBACK=null;
-addEventListener('keydown',e=>{if(e.key!=='Alt'||e.repeat||st||PCTMP)return;if((tool==='pc'&&PCO.altSm)||tool==='br'||tool==='bb'){e.preventDefault();PCTMP=true;PCBACK=tool;setTool('sm')}},true);
+addEventListener('keydown',e=>{if(e.key!=='Alt'||e.repeat||st||PCTMP)return;if((tool==='pc'&&PCO.altSm)||tool==='br'||tool==='bb'){e.preventDefault();PCTMP=true;PCBACK=tool;setTool('sm');/* build 312: it is the same tool held with Alt (Illustrator) - the toolbar keeps showing the Pencil / Brush, only the cursor smooths */document.querySelectorAll('nav [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===PCBACK));if(!sel.size)$('#hint').textContent='Alt: smooth - drag over the selected path';else $('#hint').textContent='Alt: smooth the selected path - drag along it'}},true);
 const pcBack=()=>{if(!PCBACK)return;const t=PCBACK;PCBACK=null;PCTMP=false;if(tool==='sm')setTool(t)};
 addEventListener('keyup',e=>{if(e.key==='Alt'&&PCTMP){PCTMP=false;if(st&&st.mode)return;pcBack()}},true);
 addEventListener('pointerup',()=>{if(PCBACK&&!PCTMP)setTimeout(()=>{if(!(st&&st.mode))pcBack()},0)},true);
@@ -4650,13 +4661,22 @@ addEventListener('keydown',e=>{if(!st||!st.mode||!['line','gen','draw','shape'].
   if(e.key.length===1&&e.code!=='Space'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();e.stopImmediatePropagation()}},true);
 addEventListener('keyup',e=>{if(e.code==='Backquote')TILDE=false},true);addEventListener('blur',()=>{TILDE=false});
 function openFlareDlg(at){
-  toolDlg('Flare Tool Options',[
+  /* build 312: Illustrator's page - Center and Rays on the left, Halo and Rings on the right, Preview draws the flare live where you clicked; Cancel removes it */
+  const seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;let tmp=null;
+  const kill=()=>{if(!tmp)return;tmp.g.remove();const i=objs.indexOf(tmp);if(i>=0)objs.splice(i,1);sel.delete(tmp);tmp=null};
+  const fix=v=>{v.d=Math.max(1,v.d);['op','br','hf','rf'].forEach(k=>v[k]=Math.max(0,Math.min(100,v[k])));v.rn=Math.max(0,Math.round(v.rn));v.rnum=Math.max(0,Math.round(v.rnum));return v};
+  toolDlg('Flare Tool Options',[{type:'cols',cols:[[
     {type:'grp',label:'Center',rows:[{type:'num',k:'d',label:'Diameter',unit:'px'},{type:'num',k:'op',label:'Opacity',unit:'%'},{type:'num',k:'br',label:'Brightness',unit:'%'}]},
+    {type:'grp',label:'Rays',rows:[{type:'chk',k:'rays',label:'Rays'},{type:'num',k:'rn',label:'Number'},{type:'num',k:'rl',label:'Longest',unit:'%'},{type:'num',k:'rf',label:'Fuzziness',unit:'%'}]}],[
     {type:'grp',label:'Halo',rows:[{type:'num',k:'hg',label:'Growth',unit:'%'},{type:'num',k:'hf',label:'Fuzziness',unit:'%'}]},
-    {type:'grp',label:'Rays',rows:[{type:'chk',k:'rays',label:'Rays'},{type:'num',k:'rn',label:'Number'},{type:'num',k:'rl',label:'Longest',unit:'%'},{type:'num',k:'rf',label:'Fuzziness',unit:'%'}]},
-    {type:'grp',label:'Rings',rows:[{type:'chk',k:'rings',label:'Rings'},{type:'num',k:'rp',label:'Path',unit:'px'},{type:'num',k:'rnum',label:'Number'},{type:'num',k:'rlg',label:'Largest',unit:'%'},{type:'num',k:'rdir',label:'Direction',unit:'°'}]}],
-    FLO,v=>{v.d=Math.max(1,v.d);['op','br','hf','rf'].forEach(k=>v[k]=Math.max(0,Math.min(100,v[k])));v.rn=Math.max(0,Math.round(v.rn));v.rnum=Math.max(0,Math.round(v.rnum));Object.assign(FLO,v);
-      if(!at){draw();return}const ob=flareMake(at.x,at.y,FLO,null,(Date.now()^Math.floor(Math.random()*1e9))>>>0);sel=new Set([ob]);commit();draw()})}
+    {type:'grp',label:'Rings',rows:[{type:'chk',k:'rings',label:'Rings'},{type:'num',k:'rp',label:'Path',unit:'px'},{type:'num',k:'rnum',label:'Number'},{type:'num',k:'rlg',label:'Largest',unit:'%'},{type:'num',k:'rdir',label:'Direction',unit:'°'}]}]]},
+    ...(at?[{type:'chk',k:'prev',label:'Preview'}]:[])],
+    {...FLO,prev:FLO.prev??1},v=>{kill();v=fix(v);const pv=v.prev;delete v.prev;Object.assign(FLO,v,{prev:pv});
+      if(!at){draw();return}const ob=flareMake(at.x,at.y,FLO,null,seed);sel=new Set([ob]);commit();draw()});
+  if(!at)return;const d=$('#dlg');
+  const rd=()=>{const v={...FLO};d.querySelectorAll('[data-k]').forEach(i=>{const k=i.dataset.k;if(i.type==='checkbox')v[k]=i.checked?1:0;else{const n=parseFloat(String(i.value).replace(/[^\d.+\-eE]/g,''));if(isFinite(n))v[k]=n}});return fix(v)};
+  const upd=()=>{kill();const v=rd();if(v.prev){tmp=flareMake(at.x,at.y,v,null,seed);sel=new Set()}draw()};
+  d.addEventListener('input',upd);d.addEventListener('change',upd);d.__onclose=()=>{d.removeEventListener('input',upd);d.removeEventListener('change',upd);kill();draw()};upd()}
 /* arrows change sides / points / radius of the selected live shape while its drawing tool is active */
 addEventListener('keydown',e=>{if(st||e.altKey||e.ctrlKey||e.metaKey||(e.key!=='ArrowUp'&&e.key!=='ArrowDown')||!['po','sr','rr'].includes(tool)||!sel.size)return;const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;
   const L=[...sel].filter(o=>shapeEl(o)===tool);if(!L.length)return;e.preventDefault();e.stopImmediatePropagation();const d=e.key==='ArrowUp'?1:-1;let v;
@@ -5003,7 +5023,12 @@ cv.addEventListener('pointermove',e=>{
   if(st.mode==='shaper'){(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(ev=>{const q=pt(ev),l=st.pts[st.pts.length-1];if(Math.hypot(q.x-l[0],q.y-l[1])>=1.5/z)st.pts.push([q.x,q.y])});peng.replaceChildren(el('path',{d:'M'+st.pts.map(q=>r3(q[0])+' '+r3(q[1])).join('L'),fill:'none',stroke:'#1e1e1e','stroke-width':2/z,'stroke-linecap':'round','stroke-linejoin':'round'}));return}
   if(st.mode==='join'){const l=st.pts[st.pts.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])<2/z)return;st.pts.push([p.x,p.y]);peng.replaceChildren(el('path',{d:'M'+st.pts.map(q=>r3(q[0])+' '+r3(q[1])).join('L'),fill:'none',stroke:'#8a8a8a','stroke-width':6/z,'stroke-opacity':.45,'stroke-linecap':'round','stroke-linejoin':'round'}));return}
   if(st.mode==='pathedit'){const l=st.pts[st.pts.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])<2/z)return;st.pts.push([p.x,p.y]);peng.replaceChildren(el('path',{d:'M'+st.pts.map(q=>r3(q[0])+' '+r3(q[1])).join('L'),fill:'none',stroke:'#4F80FF','stroke-width':1/z,'stroke-opacity':.7,'pointer-events':'none'}));
-    if((st.kind==='sm'?smApply:peApply)([l,[p.x,p.y]]))st.changed=true;return}
+    /* build 312: Smooth - one drag smooths the art as it was when the drag began, over everything the drag has covered so far (Illustrator): the old way refitted the path again at every
+       mouse move, so the error of each refit piled up and one stroke along a wave flattened it. A second drag smooths further. */
+    if(st.kind==='sm'){if(!st.base)st.base=[...sel].map(o=>({o,h:o.g.innerHTML,t:o.g.getAttribute('transform'),m:{...o.m}}));
+      else st.base.forEach(b=>{if(!objs.includes(b.o))return;b.o.g.innerHTML=b.h;if(b.t==null)b.o.g.removeAttribute('transform');else b.o.g.setAttribute('transform',b.t);b.o.m={...b.m};touch(b.o)});
+      if(smApply(st.pts))st.changed=true;return}
+    if(peApply([l,[p.x,p.y]]))st.changed=true;return}
   if(st.mode==='tbox'){st.shift=!!e.shiftKey;const q=tboxQ(st.p,p,e.shiftKey),x=Math.min(q.x,st.p.x),y=Math.min(q.y,st.p.y);peng.replaceChildren(el('rect',{x,y,width:Math.abs(q.x-st.p.x),height:Math.abs(q.y-st.p.y),fill:'none',stroke:'#4F80FF','stroke-width':1/z,'stroke-dasharray':(4/z)+' '+(3/z)}));return}
   if(st.mode==='ttype'){touchMove(e,p);return}
   if(st.mode==='tlink'){const a=st.p;peng.replaceChildren(el('rect',{x:Math.min(a.x,p.x),y:Math.min(a.y,p.y),width:Math.abs(p.x-a.x),height:Math.abs(p.y-a.y),fill:'none',stroke:'#4F80FF','stroke-width':1/z,'stroke-dasharray':(4/z)+' '+(3/z)}));return}
@@ -8654,7 +8679,7 @@ $p('#prr').addEventListener('change',()=>{const L=T();if(!L.length)return;const 
 $p('#prwp').addEventListener('change',()=>{const v=$p('#prwp').value;if(v==='__c')return;const sp=document.getElementById('stPf');if(!sp)return;sp.value=v;sp.dispatchEvent(new Event('change',{bubbles:true}));refresh()});
 $p('#prsw').addEventListener('change',()=>{const v=parseFloat($p('#prsw').value);if(v>=0)applyStyle({sw:v},true)});
 $p('#prop').addEventListener('change',()=>{const v=parseFloat($p('#prop').value);if(v>=0&&v<=100)applyStyle({op:v},true)});
-$p('#prF').addEventListener('click',e=>openSw('fill',e.currentTarget));$p('#prS').addEventListener('click',e=>openSw('stroke',e.currentTarget));
+$p('#prF').addEventListener('click',e=>openSw('fill',e.currentTarget));$p('#prS').addEventListener('click',e=>openSw('stroke',e.currentTarget));/* build 312: the colour square in front of the word is a swatch too - it opens the same panel */$p('#prFi').addEventListener('click',()=>openSw('fill',$p('#prF')));$p('#prSi').addEventListener('click',()=>openSw('stroke',$p('#prS')));$p('#prFi').style.cursor=$p('#prSi').style.cursor='pointer';$p('#prFi').title='Fill';$p('#prSi').title='Stroke';
 $p('#prff').addEventListener('change',()=>{$('#ff').value=$p('#prff').value;$('#ff').dispatchEvent(new Event('change',{bubbles:true}))});
 $p('#prfs').addEventListener('change',()=>{$('#fs').value=$p('#prfs').value;$('#fs').dispatchEvent(new Event('change',{bubbles:true}))});
 $p('#prFxa').addEventListener('change',()=>{const k=$p('#prFxa').value;$p('#prFxa').value='';if(k&&window.fxDlg)fxDlg(k)});
@@ -10942,6 +10967,25 @@ addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||!e.altKey||e.code!=='
   async function abExportAll(kind){let n=0;for(let i=0;i<ARTS.length;i++){try{const bl=kind==='svg'?new Blob([fileSVGString(i)],{type:'image/svg+xml'}):await abPng(i,1,'white');const u=URL.createObjectURL(bl),A=document.createElement('a');A.href=u;A.download=abFile(i,kind);document.body.appendChild(A);A.click();A.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);n++;await new Promise(r=>setTimeout(r,250))}catch(_){}}tb5Msg('Exported '+n+' artboard'+(n===1?'':'s')+' as '+kind.toUpperCase())}
   /* ---- Artboards panel ---- */
   let AEL=null,ASEL=new Set();
+  /* build 312: artboard names (Illustrator): a click on the name selects that artboard (Artboard tool), a double-click renames it in place */
+  {const hitLab=e=>{const g=document.getElementById('abg');if(!g)return -1;for(const t of g.querySelectorAll('text.abt')){if(t.style.display==='none')continue;const r=t.getBoundingClientRect();if(r.width&&e.clientX>=r.left-2&&e.clientX<=r.right+2&&e.clientY>=r.top-2&&e.clientY<=r.bottom+2)return +t.getAttribute('data-i')}return -1};
+    const abRename=i=>{const t=document.querySelector('#abg text.abt[data-i="'+i+'"]');if(!t||!ARTS[i])return;const r=t.getBoundingClientRect(),inp=document.createElement('input');inp.id='abRen';inp.value=ARTS[i].n;
+      inp.style.cssText='position:fixed;z-index:90;left:'+r.left+'px;top:'+(r.top-4)+'px;width:'+Math.max(140,r.width+40)+'px;font:12px Cairo,sans-serif;padding:1px 5px;background:#fff;color:#111;border:1px solid #4F80FF;border-radius:2px';document.body.appendChild(inp);inp.focus();inp.select();
+      let done=false;const fin=ok=>{if(done)return;done=true;const v=inp.value.trim();inp.remove();if(ok&&v&&ARTS[i]&&v!==ARTS[i].n){ARTS[i].n=v;abRender();commit();draw();try{window.abChanged&&abChanged()}catch(_){}}};
+      inp.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter'){ev.preventDefault();fin(true)}else if(ev.key==='Escape'){ev.preventDefault();fin(false)}});inp.addEventListener('blur',()=>fin(true))};
+    window.abRename=abRename;
+    /* Rename the document from its tab (double-click), like Illustrator's Save As name in the tab */
+    (function(){const tb=document.getElementById('tab');if(!tb)return;tb.title='Double-click to rename';
+      window.docRename=function(){if(tb.querySelector('input'))return;const old=window.DOCNAME||'Untitled-1';const r=tb.getBoundingClientRect();
+        const inp=document.createElement('input');inp.value=old;inp.spellcheck=false;inp.style.cssText='font:inherit;width:'+Math.max(120,r.width)+'px;background:var(--panel,#fff);color:var(--ink);border:1px solid var(--acc,#2680eb);border-radius:3px;padding:1px 4px;outline:none';
+        tb.textContent='';tb.appendChild(inp);inp.focus();inp.select();let done=false;
+        const fin=ok=>{if(done)return;done=true;const v=inp.value.replace(/[\\/:*?"<>|]+/g,'').trim().replace(/\.masar$/i,'');inp.remove();
+          if(ok&&v&&v!==old){window.DOCNAME=v;window.DOCNAMED=true;try{if(window.DOCCLOUD)window.DOCCLOUD.name=v}catch(_){}try{document.title=v+' - Masar'}catch(_){}try{tb5Msg('Renamed to '+v)}catch(_){}}view()};
+        inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();fin(true)}else if(e.key==='Escape'){e.preventDefault();fin(false)}});
+        inp.addEventListener('blur',()=>fin(true));inp.addEventListener('pointerdown',e=>e.stopPropagation())};
+      tb.addEventListener('dblclick',e=>{e.preventDefault();e.stopPropagation();window.docRename()})})();
+    cv.addEventListener('pointerdown',e=>{if(e.button!==0||(typeof ted_s!=='undefined'&&ted_s))return;const i=hitLab(e);if(i<0)return;e.stopImmediatePropagation();e.preventDefault();if(tool!=='abt')setTool('abt');ASEL=new Set([ARTS[i].id]);abGo(i);try{draw()}catch(_){}},true);
+    cv.addEventListener('dblclick',e=>{const i=hitLab(e);if(i<0)return;e.stopImmediatePropagation();e.preventDefault();abRename(i)},true)}
   const abEsc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const abRows=()=>{if(!AEL)return;const L=AEL.querySelector('#abl'),sg=JSON.stringify([ARTS,ABI,[...ASEL]]);if(L.__sg===sg)return;L.__sg=sg;L.innerHTML=ARTS.map((a,i)=>'<div class="abrow'+(i===ABI?' act':'')+(ASEL.has(a.id)?' sel':'')+'" data-i="'+i+'"><span class="abn">'+(i+1)+'</span><span class="abm" title="Double-click to rename">'+abEsc(a.n)+'</span><small>'+a.w+' × '+a.h+'</small><button type="button" class="abo" title="Artboard Options" aria-label="Artboard Options"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.5" y="2.5" width="11" height="11"/><path d="M5 8h6M8 5v6"/></svg></button></div>').join('');AEL.querySelector('[data-b="del"]').disabled=ARTS.length<2||!(ASEL.size?ASEL.size<ARTS.length:true)}
   const abMenu=()=>[{t:'New Artboard',f:()=>abNew()},{t:'Duplicate Artboards',f:()=>{const ids=ASEL.size?[...ASEL]:[ARTS[ABI].id];ids.forEach(id=>{const a=ARTS.find(x=>x.id===id);if(a){const L=abMoveArt?abInside(a):[];let C=[];if(L.length){const keep=sel;sel=new Set(L);C=dupSel();sel=keep}const n=abPush({...a,n:a.n+' copy',x:abRight()+20,y:a.y});const dx=n.x-a.x,dy=n.y-a.y;C.forEach(o=>{o.m.tx+=dx;o.m.ty+=dy;apply(o)})}});commit();draw();abChanged()}},{t:'Delete Artboards',en:ARTS.length>1,f:()=>{const ids=ASEL.size?[...ASEL]:[ARTS[ABI].id];if(ids.length>=ARTS.length){tb5Msg('A document needs at least one artboard');return}ARTS=ARTS.filter(a=>!ids.includes(a.id));ABI=Math.min(ABI,ARTS.length-1);ASEL.clear();abSync();abRender();commit();draw();abChanged()}},{sep:1},{t:'Artboard Options…',f:()=>abOptions(ABI)},{t:'Rearrange All Artboards…',f:abRearrange},{sep:1},{t:'Fit Artboard to Artwork Bounds',en:objs.length>0,f:()=>abFitTo(abBounds(objs))},{t:'Fit Artboard to Selected Art',en:sel.size>0,f:()=>abFitTo(abBounds([...sel]))},{t:'Convert to Artboards',en:sel.size>0,f:abConvert},{sep:1},{t:'Export All Artboards as SVG…',f:()=>abExportAll('svg')},{t:'Export All Artboards as PNG…',f:()=>abExportAll('png')}];
@@ -13900,13 +13944,13 @@ const ldScript=u=>new Promise((ok,no)=>{const s=document.createElement('script')
 const pdfLibs=()=>pdfLP||(pdfLP=(window.jspdf?Promise.resolve():ldScript(PDFL.j)).then(()=>window.svg2pdf?0:ldScript(PDFL.s)).then(()=>{if(!window.jspdf||!window.svg2pdf)throw new Error('the PDF writer did not load')}).catch(e=>{pdfLP=null;throw e}));
 const needsFlat=o=>{const g=o.g;if(g.style.display==='none')return false;if(/\S/.test(g.style.filter||'')&&g.style.filter!=='none')return true;
   return !!(g.matches('[filter],[style*="filter"]')||g.querySelector('[filter],[style*="filter"],foreignObject,text'))};
-async function vecPdf(idx){await pdfLibs();
+async function vecPrep(idx,noFlat){
   const H0=hi,HS=hist.slice(),IS=typeof ISOH!=='undefined'?ISOH.slice():null,S0=new Set(sel),al=window.aiAlert;let flat=0;const out=[];
   try{window.aiAlert=()=>{};
     objs.forEach(o=>{delete o.g.dataset.lock;o.ll=false});
     sel=new Set(objs.filter(o=>o.g.style.display!=='none'&&outlOK(o)));if(sel.size){try{await outlCreate()}catch(_){}}
     /* the rest that PDF cannot draw exactly: rendered as images first, then put in place (so no image shows in another one's render) */
-    const fl=[];for(const o of objs){if(!needsFlat(o))continue;const b=wbox(o);if(!b||!(b.w>0||b.h>0))continue;const m=Math.max(24,(b.w+b.h)*.25),box={x:Math.floor(b.x-m),y:Math.floor(b.y-m),w:Math.ceil(b.w+2*m),h:Math.ceil(b.h+2*m)};
+    const fl=[];for(const o of objs){if(noFlat||!needsFlat(o))continue;const b=wbox(o);if(!b||!(b.w>0||b.h>0))continue;const m=Math.max(24,(b.w+b.h)*.25),box={x:Math.floor(b.x-m),y:Math.floor(b.y-m),w:Math.ceil(b.w+2*m),h:Math.ceil(b.h+2*m)};
       const r=await raster(svgFor([o],box),box.w,box.h,300/72,'image/png',null);const url=await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(r.blob)});fl.push({o,box,url})}
     fl.forEach(({o,box,url})=>{const im=document.createElementNS('http://www.w3.org/2000/svg','image');im.setAttribute('x',box.x);im.setAttribute('y',box.y);im.setAttribute('width',box.w);im.setAttribute('height',box.h);im.setAttribute('href',url);im.setAttribute('preserveAspectRatio','none');
       /* the image is the whole look of the object (its effects, opacity and clipping are in the pixels): it replaces the object's content in document space */
@@ -13916,6 +13960,8 @@ async function vecPdf(idx){await pdfLibs();
       const I=await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=h});if(!I||!I.naturalWidth)continue;const c=document.createElement('canvas');c.width=I.naturalWidth;c.height=I.naturalHeight;c.getContext('2d').drawImage(I,0,0);im.setAttribute('href',c.toDataURL('image/png'));im.removeAttribute('xlink:href')}
     for(const i of idx)out.push({A:AB(i),svg:svgFor(null,null,i)})}
   finally{window.aiAlert=al;restore(HS[H0],[...S0]);hist.length=0;HS.forEach(h=>hist.push(h));hi=H0;if(IS){ISOH.length=0;IS.forEach(x=>ISOH.push(x))};sel=S0;draw()}
+  return{out,flat}}
+async function vecPdf(idx){await pdfLibs();const {out,flat}=await vecPrep(idx);
   const {jsPDF}=window.jspdf,conv=window.svg2pdf.svg2pdf||window.svg2pdf;let doc=null;const host=document.createElement('div');host.style.cssText='position:fixed;left:-99999px;top:0;width:10px;height:10px;overflow:hidden';document.body.appendChild(host);
   try{for(const {A,svg} of out){const w=A.w,h=A.h,or=w>h?'l':'p';if(!doc)doc=new jsPDF({unit:'pt',format:[w,h],orientation:or,compress:true});else doc.addPage([w,h],or);
       host.innerHTML=svg.replace(/<\?xml[^>]*>/,'');const el=host.querySelector('svg');el.setAttribute('width',w);el.setAttribute('height',h);await conv(el,doc,{x:0,y:0,width:w,height:h})}}
@@ -13923,9 +13969,79 @@ async function vecPdf(idx){await pdfLibs();
   const I=(window.DOCMETA&&window.DOCMETA.info)||{};doc.setProperties({title:I.title||base(),author:I.author||'',subject:I.desc||'',keywords:I.keys||'',creator:'Masar'});
   return{blob:doc.output('blob'),flat}}
 window.MXvecPdf=vecPdf;
+/* build 312: the other formats of Illustrator's Export As - TIFF, Photoshop (PSD), BMP, Targa, AutoCAD (DXF), Text Format (TXT). Written here, no library, no cost. */
+const rgba=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+function encTIFF(c,ppi){const w=c.width,h=c.height,px=rgba(c),N=12,ifd=8,dataOff=ifd+2+N*12+4,bpsOff=dataOff,resOff=bpsOff+8,img=resOff+16,B=new ArrayBuffer(img+w*h*4),V=new DataView(B);
+  V.setUint16(0,0x4949);V.setUint16(2,42,true);V.setUint32(4,ifd,true);V.setUint16(ifd,N,true);let k=ifd+2;
+  const tag=(t,ty,n,v)=>{V.setUint16(k,t,true);V.setUint16(k+2,ty,true);V.setUint32(k+4,n,true);if(ty===3&&n===1)V.setUint16(k+8,v,true);else V.setUint32(k+8,v,true);k+=12};
+  tag(256,4,1,w);tag(257,4,1,h);tag(258,3,4,bpsOff);tag(259,3,1,1);tag(262,3,1,2);tag(273,4,1,img);tag(277,3,1,4);tag(278,4,1,h);tag(279,4,1,w*h*4);tag(282,5,1,resOff);tag(283,5,1,resOff+8);tag(338,3,1,2);V.setUint32(k,0,true);
+  for(let i=0;i<4;i++)V.setUint16(bpsOff+i*2,8,true);V.setUint32(resOff,ppi,true);V.setUint32(resOff+4,1,true);V.setUint32(resOff+8,ppi,true);V.setUint32(resOff+12,1,true);
+  /* unassociated alpha (ExtraSamples 2) - the same pixels the PNG holds */const o=new Uint8Array(B,img);o.set(px);V.setUint16(ifd+2+11*12+8,2,true);return new Blob([B],{type:'image/tiff'})}
+function encBMP(c,ppi){const w=c.width,h=c.height,px=rgba(c),hd=14+108,B=new ArrayBuffer(hd+w*h*4),V=new DataView(B),ppm=Math.round(ppi/0.0254);
+  V.setUint16(0,0x424D);V.setUint32(2,B.byteLength,true);V.setUint32(10,hd,true);V.setUint32(14,108,true);V.setInt32(18,w,true);V.setInt32(22,-h,true);V.setUint16(26,1,true);V.setUint16(28,32,true);V.setUint32(30,3,true);V.setUint32(34,w*h*4,true);V.setInt32(38,ppm,true);V.setInt32(42,ppm,true);
+  V.setUint32(54,0x00ff0000,true);V.setUint32(58,0x0000ff00,true);V.setUint32(62,0x000000ff,true);V.setUint32(66,0xff000000,true);V.setUint32(70,0x73524742,true);
+  const o=new Uint8Array(B,hd);for(let i=0;i<w*h;i++){o[i*4]=px[i*4+2];o[i*4+1]=px[i*4+1];o[i*4+2]=px[i*4];o[i*4+3]=px[i*4+3]}return new Blob([B],{type:'image/bmp'})}
+function encTGA(c){const w=c.width,h=c.height,px=rgba(c),B=new Uint8Array(18+w*h*4);B[2]=2;B[12]=w&255;B[13]=w>>8;B[14]=h&255;B[15]=h>>8;B[16]=32;B[17]=8|32;
+  for(let i=0;i<w*h;i++){B[18+i*4]=px[i*4+2];B[19+i*4]=px[i*4+1];B[20+i*4]=px[i*4];B[21+i*4]=px[i*4+3]}return new Blob([B],{type:'image/x-tga'})}
+/* Photoshop: one layer per visible Masar layer (named like it), plus the flattened image; RLE-free raw channels, opens in Photoshop / Photopea / GIMP */
+function encPSD(comp,layers,ppi){const w=comp.width,h=comp.height,parts=[];let len=0;const put=b=>{parts.push(b);len+=b.byteLength};
+  const u8=n=>{const b=new Uint8Array(n);return b},be=(n,sz)=>{const b=new DataView(new ArrayBuffer(sz));if(sz===2)b.setUint16(0,n);else if(sz===4)b.setUint32(0,n>>>0);return new Uint8Array(b.buffer)},
+    i16=n=>{const b=new DataView(new ArrayBuffer(2));b.setInt16(0,n);return new Uint8Array(b.buffer)},str=t=>new TextEncoder().encode(t),cat=a=>{const n=a.reduce((s,x)=>s+x.length,0),o=new Uint8Array(n);let k=0;a.forEach(x=>{o.set(x,k);k+=x.length});return o};
+  const hdr=cat([str('8BPS'),be(1,2),u8(6),be(4,2),be(h,4),be(w,4),be(8,2),be(3,2)]);
+  const res=(()=>{const d=new DataView(new ArrayBuffer(16));d.setUint32(0,ppi*65536);d.setUint16(4,1);d.setUint16(6,1);d.setUint32(8,ppi*65536);d.setUint16(12,1);d.setUint16(14,1);const b=cat([str('8BIM'),be(1005,2),u8(2),be(16,4),new Uint8Array(d.buffer)]);return cat([be(b.length,4),b])})();
+  const L=layers.map(l=>{const px=rgba(l.c);let x0=w,y0=h,x1=-1,y1=-1;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(px[(y*w+x)*4+3]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+      if(x1<0){x0=y0=0;x1=y1=0}const lw=x1-x0+1,lh=y1-y0+1,ch=[3,0,1,2].map(ci=>{const b=new Uint8Array(2+lw*lh);for(let y=0;y<lh;y++)for(let x=0;x<lw;x++)b[2+y*lw+x]=px[((y0+y)*w+x0+x)*4+ci];return b});
+      let nm=str(l.n).slice(0,255);const pad=(4-((nm.length+1)%4))%4;const name=cat([new Uint8Array([nm.length]),nm,u8(pad)]);
+      const rec=cat([be(y0,4),be(x0,4),be(y1+1,4),be(x1+1,4),be(4,2),...[[-1,0],[0,1],[1,2],[2,3]].map(([id,k])=>cat([i16(id),be(ch[k].length,4)])),str('8BIM'),str('norm'),new Uint8Array([255,0,l.hidden?2:0,0]),be(4+4+name.length,4),be(0,4),be(0,4),name]);return{rec,ch}});
+  const li=cat([i16(-L.length||0),...L.map(l=>l.rec),...L.flatMap(l=>l.ch)]),liP=li.length%2?cat([li,u8(1)]):li,lm=cat([be(liP.length,4),liP,be(0,4)]);
+  const cp=rgba(comp),img=new Uint8Array(2+w*h*4);for(let k=0;k<4;k++){const ci=k;for(let i=0;i<w*h;i++)img[2+k*w*h+i]=cp[i*4+ci]}
+  put(hdr);put(be(0,4));put(res);put(be(lm.length,4));put(lm);put(img);return new Blob(parts,{type:'image/vnd.adobe.photoshop'})}
+/* AutoCAD DXF (R12, ASCII): every path as polylines in points with y up, flattened curves within 0.05 pt; text is converted to outlines first, like the vector PDF */
+async function dxfOf(i){const {out}=await vecPrep([i],true),A=out[0].A,host=document.createElement('div');host.style.cssText='position:fixed;left:-99999px;top:0;width:10px;height:10px;overflow:hidden';document.body.appendChild(host);
+  const E=[];let n=0;const P=v=>(Math.round(v*1e4)/1e4).toString();
+  try{host.innerHTML=out[0].svg.replace(/<\?xml[^>]*>/,'');const root=host.querySelector('svg'),RM=root.getScreenCTM().inverse();
+    root.querySelectorAll('path,rect,ellipse,circle,line,polyline,polygon').forEach(e=>{if(e.closest('defs,clipPath,mask,pattern,symbol,marker'))return;const cs=getComputedStyle(e);if(cs.display==='none'||cs.visibility==='hidden')return;
+      const M=RM.multiply(e.getScreenCTM()),T=(x,y)=>{const q=new DOMPoint(x,y).matrixTransform(M);return[q.x,A.h-q.y]};let S;
+      if(e.tagName==='path')S=parseD(e.getAttribute('d')||'');else{const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.appendChild(e.cloneNode());const ob={g};try{ensurePath(ob)}catch(_){}const pe=g.querySelector('path');S=pe?parseD(pe.getAttribute('d')||''):null}
+      if(!S)return;const col=(()=>{const f=cs.stroke!=='none'&&cs.stroke?cs.stroke:cs.fill;const m=/rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(f||'');if(!m)return 7;const r=+m[1],g=+m[2],b=+m[3];if(r>200&&g<80&&b<80)return 1;if(r>200&&g>200&&b<80)return 2;if(g>150&&r<80&&b<80)return 3;if(g>200&&b>200&&r<80)return 4;if(b>150&&r<80&&g<80)return 5;if(r>150&&b>150&&g<80)return 6;return 7})();
+      S.forEach(sp=>{const pts=sp.pts,m=pts.length;if(m<1)return;const V=[T(pts[0].x,pts[0].y)];const cnt=sp.closed?m:m-1;
+        for(let k=0;k<cnt;k++){const a=pts[k],b=pts[(k+1)%m];if(!a.o&&!b.i){V.push(T(b.x,b.y));continue}const c=[[a.x,a.y],a.o||[a.x,a.y],b.i||[b.x,b.y],[b.x,b.y]],L=Math.hypot(c[1][0]-c[0][0],c[1][1]-c[0][1])+Math.hypot(c[2][0]-c[1][0],c[2][1]-c[1][1])+Math.hypot(c[3][0]-c[2][0],c[3][1]-c[2][1]),st=Math.max(4,Math.min(256,Math.ceil(Math.sqrt(L*Math.hypot(M.a,M.b)/.4))));
+          for(let j=1;j<=st;j++){const q=bzP(c,j/st);V.push(T(q[0],q[1]))}}
+        if(sp.closed&&V.length>1){const f=V[0],l=V[V.length-1];if(Math.abs(f[0]-l[0])<1e-6&&Math.abs(f[1]-l[1])<1e-6)V.pop()}if(V.length<2)return;
+        /* only what touches this artboard (the SVG of an artboard still holds the others' art outside its viewBox) */{let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0;V.forEach(v=>{x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1])});if(x1<0||y1<0||x0>A.w||y0>A.h)return}n++;
+        E.push('0\nPOLYLINE\n8\n0\n62\n'+col+'\n66\n1\n10\n0\n20\n0\n30\n0\n70\n'+(sp.closed?1:0)+'\n'+V.map(v=>'0\nVERTEX\n8\n0\n10\n'+P(v[0])+'\n20\n'+P(v[1])+'\n30\n0\n').join('')+'0\nSEQEND\n8\n0\n')})})
+    /* text whose font could not be turned into outlines: written as DXF TEXT, one per line, so no word is lost */
+    root.querySelectorAll('text').forEach(t=>{if(t.closest('defs,clipPath,mask,pattern,symbol,marker'))return;const cs=getComputedStyle(t);if(cs.display==='none'||cs.visibility==='hidden')return;
+      const M=RM.multiply(t.getScreenCTM()),sc=Math.hypot(M.a,M.b),ang=Math.atan2(M.b,M.a)*180/Math.PI,fs=parseFloat(cs.fontSize)||12,tx=t.textContent;
+      const lines=[...t.querySelectorAll(':scope > tspan')].filter(x=>x.textContent.trim());let from=0;
+      (lines.length?lines:[t]).forEach(el=>{const str=el.textContent.replace(/[\r\n]+/g,' ').trim();if(!str)return;let k=tx.indexOf(el.textContent,from);if(k<0)k=0;from=k+el.textContent.length;
+        let q;try{q=t.getStartPositionOfChar(k+(el.textContent.length-el.textContent.trimStart().length))}catch(_){q={x:+t.getAttribute('x')||0,y:+t.getAttribute('y')||0}}
+        const w=new DOMPoint(q.x,q.y).matrixTransform(M),x=w.x,y=A.h-w.y;if(x<-fs||y<-fs||x>A.w+fs||y>A.h+fs)return;n++;
+        E.push('0\nTEXT\n8\n0\n62\n7\n10\n'+P(x)+'\n20\n'+P(y)+'\n30\n0\n40\n'+P(fs*sc*.72)+'\n1\n'+str+'\n50\n'+P(-ang)+'\n')})})}
+  finally{host.remove()}
+  const head='0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$INSUNITS\n70\n0\n9\n$EXTMIN\n10\n0\n20\n0\n9\n$EXTMAX\n10\n'+P(A.w)+'\n20\n'+P(A.h)+'\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n1\n0\nLAYER\n2\n0\n70\n0\n62\n7\n6\nCONTINUOUS\n0\nENDTAB\n0\nENDSEC\n';
+  return{blob:new Blob([head+'0\nSECTION\n2\nENTITIES\n'+E.join('')+'0\nENDSEC\n0\nEOF\n'],{type:'application/dxf'}),n}}
+window.MXdxf=dxfOf;window.MXenc={encTIFF,encBMP,encTGA,encPSD};
+/* "1-3, 5" -> artboard indexes (Illustrator's Range) */
+function abRange(t){const N=ARTS.length,r=new Set();String(t||'').split(/[,;\s]+/).filter(Boolean).forEach(p=>{const m=/^(\d+)(?:-(\d+))?$/.exec(p.trim());if(!m)return;let a=+m[1],b=m[2]?+m[2]:a;if(a>b)[a,b]=[b,a];for(let k=Math.max(1,a);k<=Math.min(N,b);k++)r.add(k-1)});return[...r].sort((a,b)=>a-b)}
+window.abRange=abRange;
 const base=()=>((window.DOCNAME||'masar-artwork')+'').replace(/\.[a-z]+$/i,'').replace(/[\\/:*?"<>|]+/g,'_')||'masar-artwork';
 /* ---------- File ▸ Export ▸ Export As… ---------- */
-async function exportAs(o){const F=o.fmt,mime={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[F],scale=o.ppi/72,idx=o.range==='all'?ARTS.map((_,i)=>i):[ABI],nm=base();
+async function exportAs(o){const F=o.fmt,mime={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[F]||'image/png',scale=o.ppi/72,idx=o.range==='all'?ARTS.map((_,i)=>i):o.range==='rng'?abRange(o.rng):[ABI],nm=base();
+  if(!idx.length){msg('Export: the range "'+(o.rng||'')+'" has no artboards (there '+(ARTS.length>1?'are '+ARTS.length:'is 1')+')');return}
+  if(F==='txt'){const T=objs.filter(q=>q.g.style.display!=='none').flatMap(q=>[...q.g.querySelectorAll('text')]).filter(t=>!t.closest('defs'));
+    const tx=T.map(t=>{const L=[...t.querySelectorAll(':scope > tspan')];return(L.length?L.map(x=>x.textContent).join(L.some(x=>x.hasAttribute('x')||x.hasAttribute('dy'))?'\r\n':''):t.textContent).trim()}).filter(Boolean);
+    if(!tx.length){msg('Export: there is no text in the document');return}fileDownload(new Blob(['\ufeff'+tx.join('\r\n\r\n')+'\r\n'],{type:'text/plain;charset=utf-8'}),nm+'.txt');msg('Exported '+nm+'.txt ('+tx.length+' text object'+(tx.length>1?'s':'')+')');return}
+  if(F==='dxf'){for(const i of idx){const A=AB(i),suf=idx.length>1?'-'+(A.n||('Artboard '+(i+1))).replace(/\s+/g,'-'):'',r=await dxfOf(i);fileDownload(r.blob,nm+suf+'.dxf')}msg('Exported '+idx.length+' artboard'+(idx.length>1?'s':'')+' as AutoCAD DXF (polylines, 1 unit = 1 pt)');return}
+  if(F==='tif'||F==='bmp'||F==='tga'||F==='psd'){const ppi=Math.round(o.ppi),bgc=F==='bmp'&&o.bg!=='white'?null:(o.bg==='white'?'#ffffff':null);
+    for(const i of idx){const A=AB(i),suf=idx.length>1?'-'+(A.n||('Artboard '+(i+1))).replace(/\s+/g,'-'):'',r=await raster(svgFor(null,null,i),A.w,A.h,scale,'image/png',bgc);let b;
+      if(F==='tif')b=encTIFF(r.c,ppi);else if(F==='bmp')b=encBMP(r.c,ppi);else if(F==='tga')b=encTGA(r.c);
+      else{const lys=[];for(const Ly of LAYERS.filter(l=>!l.par)){const ids=new Set([Ly.id]);let ch=true;while(ch){ch=false;LAYERS.forEach(l=>{if(l.par&&ids.has(l.par)&&!ids.has(l.id)){ids.add(l.id);ch=true}})}
+          const L=objs.filter(q=>ids.has(q.ly||LAYERS[0].id)&&q.g.style.display!=='none');if(!L.length)continue;const lr=await raster(svgFor(L,null,i),A.w,A.h,scale,'image/png',null);lys.push({n:Ly.name,c:lr.c,hidden:Ly.vis===false})}
+        if(o.bg==='white'){const c=document.createElement('canvas');c.width=r.c.width;c.height=r.c.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);lys.unshift({n:'Background',c})}
+        b=encPSD(r.c,lys.reverse(),ppi)}
+      fileDownload(b,nm+suf+'.'+F)}
+    msg('Exported '+idx.length+' artboard'+(idx.length>1?'s':'')+' as '+{tif:'TIFF',bmp:'BMP',tga:'Targa',psd:'Photoshop (layers kept)'}[F]+' at '+o.ppi+' ppi');return}
   if(F==='pdf'&&o.pdfm!=='image'){const r=await vecPdf(idx);fileDownload(r.blob,nm+'.pdf');msg('Exported '+nm+'.pdf ('+idx.length+' page'+(idx.length>1?'s':'')+', vector'+(r.flat?', '+r.flat+' effect'+(r.flat>1?'s':'')+' flattened at 300 ppi':'')+')');return}
   if(F==='pdf'){const pages=[];for(const i of idx){const A=AB(i),r=await raster(svgFor(null,null,i),A.w,A.h,scale,'image/jpeg','#ffffff',.92);pages.push({w:A.w,h:A.h,iw:r.c.width,ih:r.c.height,jpg:new Uint8Array(await r.blob.arrayBuffer())})}
     fileDownload(pdfOf(pages),nm+'.pdf');msg('Exported '+nm+'.pdf ('+pages.length+' page'+(pages.length>1?'s':'')+', '+o.ppi+' ppi)');return}
@@ -13933,17 +14049,19 @@ async function exportAs(o){const F=o.fmt,mime={png:'image/png',jpg:'image/jpeg',
     if(F==='svg'){fileDownload(new Blob([svgFor(null,null,i)],{type:'image/svg+xml'}),nm+suf+'.svg');continue}
     const r=await raster(svgFor(null,null,i),A.w,A.h,scale,mime,o.bg==='white'?'#ffffff':null,o.q/100);fileDownload(r.blob,nm+suf+'.'+F)}
   msg('Exported '+idx.length+' artboard'+(idx.length>1?'s':'')+' as '+F.toUpperCase()+(F==='svg'?'':' at '+o.ppi+' ppi'))}
-const XK='masar.exportas.v1';let XO={fmt:'png',range:'cur',ppi:144,bg:'transparent',q:90,pdfm:'vector'};try{Object.assign(XO,JSON.parse(localStorage.getItem(XK)||'{}'))}catch(_){}
+const XK='masar.exportas.v1';let XO={fmt:'png',range:'cur',ppi:144,bg:'transparent',q:90,pdfm:'vector',rng:''};try{Object.assign(XO,JSON.parse(localStorage.getItem(XK)||'{}'))}catch(_){}
 function exportAsDlg(selOnly){const L=S();if(selOnly&&!L.length){msg('Export Selection: select the artwork first');return}
   const opt=(k,v,t)=>'<option value="'+v+'"'+(String(XO[k])===String(v)?' selected':'')+'>'+t+'</option>';
-  const body='<label>Format<select data-k="fmt">'+opt('fmt','png','PNG')+opt('fmt','jpg','JPEG')+opt('fmt','webp','WebP')+opt('fmt','svg','SVG')+(selOnly?'':opt('fmt','pdf','PDF (each artboard a page)'))+'</select></label>'+(selOnly?'':'<label>PDF<select data-k="pdfm">'+opt('pdfm','vector','Vector, text as outlines (print)')+opt('pdfm','image','Image of each page')+'</select></label>')+
-    (selOnly?'':'<label>Artboards<select data-k="range">'+opt('range','cur','Current artboard')+opt('range','all','All artboards ('+ARTS.length+')')+'</select></label>')+
+  const body='<label>Format<select data-k="fmt">'+opt('fmt','png','PNG')+opt('fmt','jpg','JPEG')+opt('fmt','webp','WebP')+opt('fmt','svg','SVG')+opt('fmt','tif','TIFF')+opt('fmt','psd','Photoshop (PSD)')+opt('fmt','bmp','BMP')+opt('fmt','tga','Targa (TGA)')+(selOnly?'':opt('fmt','pdf','PDF (each artboard a page)')+opt('fmt','dxf','AutoCAD (DXF)')+opt('fmt','txt','Text Format (TXT)'))+'</select></label>'+(selOnly?'':'<label>PDF<select data-k="pdfm">'+opt('pdfm','vector','Vector, text as outlines (print)')+opt('pdfm','image','Image of each page')+'</select></label>')+
+    (selOnly?'':'<label>Artboards<select data-k="range">'+opt('range','cur','Current artboard')+opt('range','all','All artboards ('+ARTS.length+')')+opt('range','rng','Range')+'</select></label><label>Range<input data-k="rng" oninput="var r=this.parentNode.parentNode.querySelector(\'[data-k=range]\');if(r)r.value=\'rng\'" placeholder="e.g. 1-3, 5" value="'+esc(XO.rng||('1-'+ARTS.length))+'"></label>')+
     '<label>Resolution<select data-k="ppi">'+opt('ppi',72,'Screen (72 ppi, 1x)')+opt('ppi',144,'2x (144 ppi)')+opt('ppi',150,'Medium (150 ppi)')+opt('ppi',216,'3x (216 ppi)')+opt('ppi',300,'High (300 ppi)')+'</select></label>'+
     '<label>Background<select data-k="bg">'+opt('bg','transparent','Transparent (PNG, WebP)')+opt('bg','white','White')+'</select></label><label>Quality (JPEG, WebP)<input type="number" data-k="q" min="10" max="100" value="'+XO.q+'"></label>';
   dkModal(selOnly?'Export Selection':'Export As',body,[{t:'Cancel',c:1},{t:'Export',p:1,f:b=>{b.querySelectorAll('[data-k]').forEach(i=>{XO[i.dataset.k]=i.type==='number'||i.dataset.k==='ppi'?+i.value:i.value});try{localStorage.setItem(XK,JSON.stringify(XO))}catch(_){}
     if(selOnly)exportSel(L,XO).catch(e=>msg('Export failed: '+e.message));else exportAs(XO).catch(e=>msg('Export failed: '+e.message))}}])}
 async function exportSel(L,o){const u=uni(L),box={x:Math.floor(u.x),y:Math.floor(u.y),w:Math.ceil(u.x+u.w)-Math.floor(u.x),h:Math.ceil(u.y+u.h)-Math.floor(u.y)},svg=svgFor(L,box),nm=base()+'-selection';
   if(o.fmt==='svg'){fileDownload(new Blob([svg],{type:'image/svg+xml'}),nm+'.svg');msg('Exported '+nm+'.svg');return}
+  const enc={tif:c=>encTIFF(c,Math.round(o.ppi)),bmp:c=>encBMP(c,Math.round(o.ppi)),tga:encTGA,psd:c=>encPSD(c,[{n:'Selection',c}],Math.round(o.ppi))}[o.fmt];
+  if(enc){const r=await raster(svg,box.w,box.h,o.ppi/72,'image/png',o.bg==='white'?'#ffffff':null);fileDownload(enc(r.c),nm+'.'+o.fmt);msg('Exported '+nm+'.'+o.fmt+' ('+r.c.width+' × '+r.c.height+' px)');return}
   const mime={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[o.fmt]||'image/png',ext=mime==='image/jpeg'?'jpg':mime.split('/')[1],r=await raster(svg,box.w,box.h,o.ppi/72,mime,o.bg==='white'?'#ffffff':null,o.q/100);fileDownload(r.blob,nm+'.'+ext);msg('Exported '+nm+'.'+ext+' ('+r.c.width+' × '+r.c.height+' px)')}
 window.exportAsDlg=exportAsDlg;
 /* ---------- File Info ---------- */

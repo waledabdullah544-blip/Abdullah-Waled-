@@ -1163,3 +1163,43 @@ The owner's photos came from an old demo file (gold selection points), so every 
     - من غير WebGPU على thread واحد: حوالي 20 ثانية على جهاز الاختبار البطيء ده.
     - الـ headers بتوع COOP/COEP (ببلاش) بيخلّوها تشتغل على كل الـ cores.
   - (`tests/rmtool.js` بموديل وهمي للتأكد من الدقة، و `tests/tools/rmlama_tool.js` بالموديل الحقيقي)
+
+## build 312
+- **الشريط (Contextual Task Bar):** زرار Repeat وباقي الزراير بقت شغالة.
+- **Shape Builder:**
+  - مفيش نقط زيادة بعد الدمج أو الحذف، لأن الحواف اللي اتقسمت بتترجع لنقطة واحدة. مستطيل مع خط بيطلع 4 نقط، ودايرتين بيطلعوا 8.
+  - الدمج والحذف بيحافظوا على كل المساحة، حتى مع أشكال معقدة وخطوط (fuzz test).
+  - (`tests/sbpoints.js` و `tests/sbarea.js`)
+- **Area Type:** سطور النص بتفضل جوه الشكل حتى لو المتصفح رسم الخط أعرض، زي لما تصغّر الزوم أو على Windows، لأن عرض السطر بقى مثبت بـ textLength.
+- **تحديد النص:** الشريط الأزرق بقى مظبوط على الحروف، فوق الحروف الكابيتال وتحت الحروف النازلة.
+- **Vertical Type on a Path:** الحروف بقت متراصة واقفة على المسار.
+- (`tests/type312.js`)
+- **Pencil والفرش:** Alt بيشغّل Smooth على طول زي Illustrator، والتنعيم مبيبوظش الخط لو سحبت فوقه كذا مرة.
+- **Shaper:**
+  - مع الإيد المرتعشة، الدايرة متتحولش لـ polygon.
+  - الـ polygon الحقيقي بيقرب من المركز عند نص كل ضلع، أما الدايرة فلأ. ده اللي بيفرّق بينهم.
+  - (`tests/shakyshaper.js`: ارتعاش ±3 و ±6 و ±9، وكلها PASS على 3 seeds)
+  - الشكل البيضاوي بقى بيتقاس على الخط كله، مش على أطرافه بس.
+- **Flare:** شاشة اختيارات زي Illustrator (Center / Halo / Rays / Rings) فيها Preview.
+- **مربعات الـ Fill والـ Stroke:** بتفتح Swatches في كل مكان، مش لما تدوس على الكلمة بس.
+- **Artboard:**
+  - كليك على اسم الـ artboard بيحدده.
+  - دبل كليك على الاسم بيغيّر اسمه.
+- **اسم الملف:** دبل كليك على تاب المستند بيغيّر اسمه. (`tests/misc312.js`)
+- **Outline mode:** الـ circle بقى بيترسم outline، وبقى بيتحدد من حافته بس زي Illustrator.
+- **Export As:**
+  - صيغ جديدة:
+    - TIFF
+    - Photoshop PSD، كل layer بتطلع layer باسمها
+    - BMP
+    - Targa
+    - AutoCAD DXF، الخطوط بتطلع polylines، والنص بيتحول outlines أو بيطلع TEXT لو الخط مش متاح
+    - Text Format (TXT)
+  - **Range:** تقدر تكتب الـ artboards اللي عاوزها، زي "1-3, 5"، وده شغال مع كل الصيغ ومع PDF.
+  - (`tests/export312.js` بيفتح الملفات فعلاً بـ Pillow)
+- **لسه ناقص في التصدير:**
+  - EPS
+  - AI أصلي
+  - DWG
+  - EMF/WMF
+  - GIF

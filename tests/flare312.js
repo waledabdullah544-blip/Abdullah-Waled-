@@ -1,0 +1,12 @@
+const L=require('./lib.js');
+(async()=>{const H=await L.open({page:{viewport:{width:1300,height:800}}}),pg=H.pg,M=pg.mouse,R0=H.R;let bad=0;const ok=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':' '+JSON.stringify(x)));if(!c)bad++};
+const P=await pg.evaluate(()=>{objs.slice().forEach(o=>o.g.remove());objs=[];sel=new Set();draw();return{px,py,z}}),W=(x,y)=>[R0.x+x*P.z+P.px,R0.y+y*P.z+P.py];
+await pg.evaluate(()=>setTool('fl'));await M.click(...W(200,200));await pg.waitForTimeout(250);
+const d=await pg.evaluate(()=>({cols:document.querySelectorAll('#dlg .tdcols > div').length,left:[...document.querySelectorAll('#dlg .tdcols > div:first-child .mvh')].map(e=>e.textContent),right:[...document.querySelectorAll('#dlg .tdcols > div:last-child .mvh')].map(e=>e.textContent),prev:!!document.querySelector('#dlg [data-k="prev"]'),n:objs.length}));
+ok('Flare Tool Options: one page, Center + Rays on the left, Halo + Rings on the right, Preview',d.cols===2&&d.left.join()==='Center,Rays'&&d.right.join()==='Halo,Rings'&&d.prev,d);
+ok('Preview draws the flare while the dialog is open',d.n===1,d);
+await pg.evaluate(()=>{const i=document.querySelector('#dlg [data-k="rn"]');i.value='5';i.dispatchEvent(new Event('input',{bubbles:true}))});const n2=await pg.evaluate(()=>({n:objs.length,rays:objs[0]&&objs[0].flare&&objs[0].flare.o.rn}));
+ok('changing a value redraws the preview (one flare, new value)',n2.n===1&&n2.rays===5,n2);
+await pg.click('#dlg #dx');const n3=await pg.evaluate(()=>objs.length);ok('Cancel removes the preview',n3===0,n3);
+await M.click(...W(200,200));await pg.waitForTimeout(250);await pg.click('#dlg #dok');const n4=await pg.evaluate(()=>({n:objs.length,sel:sel.size,undo:hi}));ok('OK makes exactly one flare, selected',n4.n===1&&n4.sel===1,n4);
+ok('no page errors',!H.errs.length,H.errs);await H.b.close();process.exit(bad?1:0)})();
