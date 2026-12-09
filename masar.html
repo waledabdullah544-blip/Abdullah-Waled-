@@ -981,6 +981,10 @@ function tedRender(){const E=ted_s;if(!E)return;const raw=ted.value.replace(/\r/
   if(E.tr)E.o.g.querySelectorAll('text:not([data-fx]),g.tpfx,path[data-tpath="frame"]').forEach(c=>c.setAttribute('transform',E.tr));
   {const fr=E.o.g.querySelector('path[data-tpath="frame"]');if(fr)E.o.__fd=fr.getAttribute('d')}
   syncTP();touch(E.o);sel=new Set();draw();placeEditor();tedCtlSync();uhNote()}
+/* build 312: the selection band covers the glyphs of the line's own font - from the top of its tallest letters to the bottom of its descenders (Illustrator) - not a fixed share of the size, which sat too high on fonts like Cairo */
+const HLM=new Map(),hlCx=document.createElement('canvas').getContext('2d');
+function hlMet(fs,fam){const k=fam+'|'+(document.fonts&&document.fonts.status);let m=HLM.get(k);if(!m){hlCx.font='100px '+fam;const a=hlCx.measureText('Hdlfأإلآ'),d=hlCx.measureText('gpyjقيج'),e=hlCx.measureText('H');
+  m={asc:Math.max(a.actualBoundingBoxAscent||0,e.emHeightAscent||0,72)/100+.06,dsc:Math.max(d.actualBoundingBoxDescent||0,e.emHeightDescent||0,20)/100+.05};HLM.set(k,m)}return{asc:fs*m.asc,dsc:fs*m.dsc}}
 /* caret / selection drawn over the real glyphs */
 function tedCaret(){const g=tcar();g.replaceChildren();const E=ted_s;if(!E||!E.o||!E.o.g.isConnected)return;
   const OB=E.th?storyFrames(E.th):[E.o],WM=world.getScreenCTM().inverse(),s=1/z;
@@ -988,7 +992,7 @@ function tedCaret(){const g=tcar();g.replaceChildren();const E=ted_s;if(!E||!E.o
   /* the frame of area type / the path of path type stay visible while typing */
   OB.forEach(o=>o.g.querySelectorAll('path[data-tpath]').forEach(f=>{const m=WM.multiply(f.getScreenCTM());g.append(el('path',{d:f.getAttribute('d'),transform:`matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`,fill:'none',stroke:'#4F80FF','stroke-width':s/Math.max(1e-6,Math.hypot(m.a,m.b)),opacity:.8}))}));
   const ctx=OB.map(o=>{const t=o.g.querySelector('text');if(!t)return null;const M=WM.multiply(t.getScreenCTM()),fs=parseFloat(t.getAttribute('font-size'))||E.size;
-    return{o,t,P:(x,y)=>{const q=new DOMPoint(x,y).matrixTransform(M);return[q.x,q.y]},asc:fs*.95,dsc:fs*.28,vert:t.hasAttribute('data-vert'),N:t.getNumberOfChars(),map:svgMap(t)}}).filter(Boolean);
+    return{o,t,P:(x,y)=>{const q=new DOMPoint(x,y).matrixTransform(M);return[q.x,q.y]},...hlMet(fs,t.getAttribute('font-family')||E.fam),vert:t.hasAttribute('data-vert'),N:t.getNumberOfChars(),map:svgMap(t)}}).filter(Boolean);
   OB.forEach(o=>{const t=o.g.querySelector('text');if(!t)return;/* overflow: the red plus (area type: out port at the frame's corner; path type: at the end bracket) */
     if(t.hasAttribute('data-of')){const f=o.g.querySelector('path[data-tpath="frame"]');if(f){const bx=f.getBBox(),m=WM.multiply(f.getScreenCTM()),vv=t.hasAttribute('data-vert'),c=(vv?new DOMPoint(bx.x,bx.y+bx.height):new DOMPoint(bx.x+bx.width,bx.y+bx.height)).matrixTransform(m),z7=7*s,ox=vv?c.x+z7*1.6:c.x-z7*.8,oy=vv?c.y-z7*.8:c.y-z7*2.6;
       g.append(el('rect',{x:ox,y:oy,width:z7,height:z7,fill:'#fff',stroke:'#e03131','stroke-width':s,class:'ov'}),el('path',{d:`M${ox+z7*.2} ${oy+z7*.5}h${z7*.6}M${ox+z7*.5} ${oy+z7*.2}v${z7*.6}`,stroke:'#e03131','stroke-width':1.3*s,class:'ov'}))}}
@@ -3744,7 +3748,7 @@ function areaLayout(raw,size,fam,fd,ao,rtl,ri0,Y,PA,cont,tt,vt){
         const M=rnLineM(raw,ri,ri+lt.length,size,Y),fmL=FMt(M.ms,vt?1:Math.max(1,Y.vs*((Y.sup||Y.sub)?SUPK:1)));
         if(rowFirst){if(lines.length===L0){if(ao.fb==='asc')y+=fmL.asc-asc;else if(ao.fb==='lead')y+=M.ml-lead}else y+=M.ml-lead}
         if(y+fmL.dsc>cyL-ins+1e-6)break}
-      lines.push({t:lt,r:ri,x:px0,y,rtl:prtl,an,ws:jus&&!tj?(w-lw)/nsp:0,tws:jus&&tj&&!tj.no?tj.ws:0,hy});ri+=e;
+      lines.push({t:lt,r:ri,x:px0,y,rtl:prtl,an,ws:jus&&!tj?(w-lw)/nsp:0,tws:jus&&tj&&!tj.no?tj.ws:0,hy,lw:vt||tj||(tt&&Object.keys(tt).some(k=>k>=ri&&k<ri+lt.length))?0:lw+(jus?w-lw:0)});ri+=e;
       if(ri>=pe){if(pe>=raw.length)done=true;else ri=pe+1}
       adv(lead+(fin?P.sa:0))}
     if(ao.va!=='top'&&lines.length>L0){const last=lines[lines.length-1].y,free=(cy1-ins)-(last+dsc),sh=ao.va==='center'?free/2:free;if(sh>0)for(let i=L0;i<lines.length;i++)lines[i].y+=sh}}
@@ -3805,6 +3809,15 @@ function buildTextEx0(raw,E){
     const ci=i=>rg(i)?rnTs(rg(i),txt[i],{noTL:1}):esc(txt[i]);
     const rtx=(a,b)=>{if(!rnAny(a,b))return pc(txt.slice(a,b));let out='',i=a;while(i<b){const r=rg(i),k=rnKeyOf(r);let j=i+1;while(j<b&&rnKeyOf(rg(j))===k)j++;out+=r?rnTs(r,txt.slice(i,j),{rot:Y.cr,ls:tp.sp}):pc(txt.slice(i,j));i=j}return out};
     const head='<text x="0" y="0"'+attrs+tpo+(k<n?' data-tpov="1"':'')+' data-tpl="'+vl+'" data-tpfl="'+r3(wp(n))+'"'+sty2+'>';
+    /* build 312: Vertical Type on a Path (Illustrator): the characters stand upright on the path and are stacked along it, one em each (half an em for a space), centred on the path;
+       each glyph turns with the path (its top points back along the path), the overflow is kept in data-raw and not drawn */
+    if(vert){const em=size*vyg,gapV=tp.sp+Y.trk/1000*size,adv=c=>(/\s/.test(c)?em*.5:em)+gapV,cum=[0];for(let i=0;i<n;i++)cum.push(cum[i]+adv(txt[i]));
+      let kv=n;if(avail<Infinity){kv=0;while(kv<n&&cum[kv+1]-gapV<=avail+1e-6)kv++}
+      const fmv=fontMetrics(em,E.fam),cy=(fmv.asc-fmv.dsc)/2;hlCx.font=(Y.i?'italic ':'')+(Y.b?'bold ':'')+'100px '+E.fam;
+      let out='';for(let i=0;i<n;i++){const a=adv(txt[i])-gapV,dc=tp.s+cum[i]+a/2,vis=i<kv&&dc<=PL&&dc>=0,dd=Math.max(0,Math.min(dc,PL)),q=tmp.getPointAtLength(dd),qa=tmp.getPointAtLength(Math.min(PL,dd+.5)),qb=tmp.getPointAtLength(Math.max(0,dd-.5)),ph=Math.atan2(qa.y-qb.y,qa.x-qb.x),al=ph-Math.PI/2,gw=hlCx.measureText(txt[i]).width*em/100,ox=gw/2,oy=-cy,ca=Math.cos(al),sa=Math.sin(al);
+        const x=q.x-(ca*ox-sa*oy),y=q.y-(sa*ox+ca*oy),ru=al*180/Math.PI+(Y.cr||0);
+        out+='<tspan x="'+r3(x)+'" y="'+r3(y)+'" data-r="'+i+'" rotate="'+r3(ru)+'"'+(vis?'':(i>=kv||dc>PL?' display="none"':' visibility="hidden"'))+(vyg!==1?' font-size="'+r3(em)+'"':'')+'>'+ci(i)+'</tspan>'}
+      return'<text x="0" y="0"'+attrs.replace(/ style="[^"]*"/,'')+tpo+(kv<n?' data-tpov="1"':'')+' data-tpl="'+r3(cum[kv]-(kv?gapV:0))+'" data-tpfl="'+r3(cum[n]-(n?gapV:0))+'" style="white-space:pre;direction:ltr;unicode-bidi:bidi-override'+yCss(Y,size,1)+'">'+out+'</text>'+E.pathHtml+rvH}
     if(tp.x==='s'&&!vert){let out='';for(let i=0;i<n;i++){const d=tp.s+wp(i),vis=i<k&&d<=PL&&d>=0,q=tmp.getPointAtLength(Math.max(0,Math.min(d,PL)));out+='<tspan x="'+r3(q.x)+'" y="'+r3(q.y-sh-bsx)+'" data-r="'+i+'"'+(vis?'':(i>=k||d>PL?' display="none"':' visibility="hidden"'))+(Y.cr?' rotate="'+Y.cr+'"':'')+(vyg!==1?' font-size="'+r3(size*vyg)+'"':'')+'>'+ci(i)+'</tspan>'}
       return head+out+'</text>'+E.pathHtml+rvH}
     if((tp.x==='k'||tp.x==='rb'||tp.x==='g')&&!vert&&!rtl){const r5=v=>Math.round(v*1e5)/1e5,gap=tp.sp+Y.trk/1000*size*vyg,fsz=r3(size*vyg),ly=-(sh+bsx);let out='',glyphs='',cx=0,cy=0;
@@ -3855,7 +3868,7 @@ function buildTextEx0(raw,E){
     if(ao.auto&&L.isRect&&!E.th){const[bx0,by0,bx1]=L.b,tall=rectD([bx0,by0,bx1-bx0,1e5]),T=areaLayout(raw,size,E.fam,tall,{...ao,va:'top'},rtl,0,Y,PA,undefined,tt),last=T.lines.length?T.lines[T.lines.length-1].y:by0+T.ins+T.asc,h=Math.max(T.lead,last+T.dsc+T.ins-by0);
       fd=rectD([bx0,by0,bx1-bx0,r3(h)]);E={...E,box:[r3(bx0),r3(by0),r3(bx1-bx0),r3(h)]};L=areaLayout(raw,size,E.fam,fd,ao,rtl,0,Y,PA,undefined,tt)}
     const thA=(E.th?' data-th="'+E.th+'" data-ti="'+(E.ti||0)+'"':'')+(cont?' data-cont="'+E.cont+'"':'');
-    return'<text x="'+r3(L.c0[0])+'" y="'+r3(L.c0[1])+'" data-c0="'+r3(L.c0[0])+','+r3(L.c0[1])+'" data-ri="'+(E.ri0||0)+'" data-re="'+L.end+'"'+thA+attrs.replace(' direction="rtl"','').replace(/ data-box='[^']*'/,E.box?" data-box='"+JSON.stringify(E.box)+"'":'')+(L.of?' data-of="1"':'')+sty+'>'+L.lines.map(l=>lineT('<tspan x="'+r3(l.x)+'" y="'+r3(l.y)+'"'+(l.an==='end'||l.an==='middle'?' text-anchor="'+l.an+'"':'')+(l.ws?' word-spacing="'+r3(l.ws)+'"':'')+(l.hy?' data-hy="1"':'')+ra(l.r,l.t),l.t,l.r,true,l.hy?'-':'',l.ws?l.ws*(l.t.match(/ /g)||[]).length:0,l.tws)).join('')+'</text><path data-tpath="frame" d="'+fd+'" fill="none" stroke="none"/>'}
+    return'<text x="'+r3(L.c0[0])+'" y="'+r3(L.c0[1])+'" data-c0="'+r3(L.c0[0])+','+r3(L.c0[1])+'" data-ri="'+(E.ri0||0)+'" data-re="'+L.end+'"'+thA+attrs.replace(' direction="rtl"','').replace(/ data-box='[^']*'/,E.box?" data-box='"+JSON.stringify(E.box)+"'":'')+(L.of?' data-of="1"':'')+sty+'>'+L.lines.map(l=>lineT('<tspan x="'+r3(l.x)+'" y="'+r3(l.y)+'"'+(l.an==='end'||l.an==='middle'?' text-anchor="'+l.an+'"':'')+(l.ws?' word-spacing="'+r3(l.ws)+'"':'')+(l.hy?' data-hy="1"':'')+(l.lw>0?' textLength="'+r3(l.lw)+'" lengthAdjust="spacingAndGlyphs"':'')+ra(l.r,l.t),l.t,l.r,true,l.hy?'-':'',l.ws?l.ws*(l.t.match(/ /g)||[]).length:0,l.tws)).join('')+'</text><path data-tpath="frame" d="'+fd+'" fill="none" stroke="none"/>'}
   if(kind==='area'&&vert){let fdV=E.frameD||rectD(E.box),cont=null;if(E.cont&&!E.th){const m=/^(\d+:-?\d+)(:h)?$/.exec(E.cont);if(m&&contKey(raw)===m[1])cont={h:!!m[2]}}
     /* Vertical area type is horizontal area type with the axes swapped: the frame is turned by 90 degrees (so the columns, which run top to bottom and fill from the right, become lines that run left to right and fill from the top),
        the horizontal layout does all the work (any frame shape, inset, rows / columns with Span / Fixed, Text Flow, First Baseline, alignment, threading) and the result is turned back */
