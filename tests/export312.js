@@ -12,7 +12,7 @@ const run=async(fmt,range,rng,n)=>{const got=[];const h=d=>got.push(d);pg.on('do
   for(let t=0;t<100&&got.length<n;t++)await pg.waitForTimeout(100);await pg.waitForTimeout(300);pg.off('download',h);
   const files=[];for(const d of got){const f=path.join(D,d.suggestedFilename());await d.saveAs(f);files.push(f)}return files};
 const py=(code,f)=>cp.execFileSync('python3',['-c',code,f]).toString().trim();
-for(const f of ['tif','bmp','tga','psd']){const F=await run(f,'rng','1, 3',2);
+for(const f of ['tif','gif','bmp','tga','psd']){const F=await run(f,'rng','1, 3',2);
   ok(f+': range "1, 3" exports artboards 1 and 3 only',F.length===2&&/Artboard-1\./.test(F[0])&&/Artboard-3\./.test(F[1]),F.map(x=>path.basename(x)));
   if(!F.length)continue;const r=py('import sys;from PIL import Image;im=Image.open(sys.argv[1]);im.load();im=im.convert("RGBA");print(im.format if hasattr(im,"format") else "",im.size[0],im.size[1],im.getpixel((50,40)),im.getpixel((5,5)))',F[0]);
   ok(f+': a valid file that opens, the red rectangle is red',/\(255, 0, 0, 255\)/.test(r),r)}
@@ -23,5 +23,9 @@ for(const f of ['tif','bmp','tga','psd']){const F=await run(f,'rng','1, 3',2);
 {const F=await run('txt','cur','',1);const t=fs.readFileSync(F[0],'utf8');ok('txt: the document text',/Hello Masar/.test(t),t)}
 {const F=await run('png','rng','2',1);ok('png with range "2": only artboard 2',F.length===1,F.map(x=>path.basename(x)))}
 {const F=await run('pdf','rng','2-3',1);const t=fs.readFileSync(F[0]).toString('latin1');ok('vector pdf with range "2-3": 2 pages',(t.match(/\/Type \/Page\b/g)||[]).length===2,(t.match(/\/Type \/Page\b/g)||[]).length)}
+{const r=await pg.evaluate(async()=>{const c=document.createElement('canvas');c.width=300;c.height=200;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,300,0);g.addColorStop(0,'#ff0000');g.addColorStop(.5,'#00ff00');g.addColorStop(1,'#0000ff');x.fillStyle=g;x.fillRect(0,0,300,150);
+    const b=await MXenc.encGIF(c).arrayBuffer();return Array.from(new Uint8Array(b))});const f=require('path').join(D,'grad.gif');fs.writeFileSync(f,Buffer.from(r));
+  const o=py('import sys;from PIL import Image;im=Image.open(sys.argv[1]);im.load();a=im.convert("RGBA");src=[(int(255*max(0,1-2*x/300)) if x<150 else 0,int(255*(1-abs(x-150)/150)),int(255*max(0,2*x/300-1)) if x>150 else 0) for x in range(300)];e=max(max(abs(a.getpixel((x,70))[k]-src[x][k]) for k in range(3)) for x in range(300));print(im.size,e,a.getpixel((10,180))[3])',f);
+  ok('gif: a gradient with 300 colours keeps every pixel within 12 levels; the empty part is transparent',/\(300, 200\) ([0-9]|1[0-2]) 0$/.test(o),o)}
 ok('no page errors',!H.errs.length,H.errs);
 console.log(bad?'FAILED '+bad:'ALL PASS');await H.b.close();process.exit(bad?1:0)})();

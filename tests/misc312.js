@@ -11,4 +11,13 @@ const P=await pg.evaluate(()=>{objs.slice().forEach(o=>o.g.remove());objs=[];add
 r=await pg.evaluate(()=>{const s=getComputedStyle(document.querySelector('#layer circle'));return[s.fill,s.stroke]});ok('Outline: a circle is drawn as an outline',r[0]==='none'&&r[1]!=='none',r);
 await M.click(...W(300,200));r=await pg.evaluate(()=>sel.size);ok('Outline: clicking inside the circle selects nothing',r===0,r);
 await M.click(...W(240,200));r=await pg.evaluate(()=>sel.size);ok('Outline: clicking its edge selects it',r===1,r);
+await pg.evaluate(()=>{add('<image x="400" y="300" width="120" height="80" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="/>');sel=new Set();draw()});
+r=await pg.evaluate(()=>{const g=document.getElementById('oimg'),im=document.querySelector('#layer image');const b=g.firstElementChild&&g.firstElementChild.querySelector('rect');return{n:g.children.length,x:b&&+b.getAttribute('x'),w:b&&+b.getAttribute('width'),op:getComputedStyle(im).opacity,d:g.firstElementChild&&g.firstElementChild.querySelector('path').getAttribute('d')}});
+ok('Outline: a placed image shows as its frame with an X',r.n===1&&r.x===400&&r.w===120&&r.op==='0'&&/^M400 300L520 380M520 300L400 380$/.test(r.d),r);
+await pg.evaluate(()=>{objs[objs.length-1].m={a:1,b:0,c:0,d:1,e:30,f:10};});await pg.evaluate(()=>{const o=objs[objs.length-1];o.g.setAttribute('transform','translate(30 10)');draw()});
+r=await pg.evaluate(()=>{const g=document.getElementById('oimg').firstElementChild;return g.getAttribute('transform')});{const v=(r.match(/-?[\d.e-]+/g)||[]).map(Number);ok('the frame follows the image when it moves',v.length===6&&Math.abs(v[4]-30)<1e-6&&Math.abs(v[5]-10)<1e-6,r)}
+await pg.evaluate(()=>{cv.classList.remove('outlv');view()});r=await pg.evaluate(()=>[document.getElementById('oimg').children.length,getComputedStyle(document.querySelector('#layer image')).opacity]);ok('Preview: the image is back, no frame',r[0]===0&&r[1]==='1',r);
+r=await pg.evaluate(()=>fileSVGString().includes('oimg'));ok('the frame is never exported',!r,r);
+for(const [n,f] of [['Export As',()=>exportAsDlg(false)],['File Info',()=>{const it=[...document.querySelectorAll('.fxm')];it.forEach(x=>x.remove());dkModal('Test','<label>X<input value="1"></label>',[{t:'Cancel',c:1},{t:'OK',p:1}])}]]){
+  await pg.evaluate(f);await pg.waitForTimeout(80);await pg.keyboard.press('Escape');await pg.waitForTimeout(80);r=await pg.evaluate(()=>document.querySelectorAll('.fxm').length);ok('Esc closes the '+n+' dialog (the hidden Layers / panel menus no longer take Esc)',r===0,r)}
 ok('no page errors',!H.errs.length,H.errs);console.log(bad?'FAILED '+bad:'ALL PASS');await H.b.close();process.exit(bad?1:0)})();
